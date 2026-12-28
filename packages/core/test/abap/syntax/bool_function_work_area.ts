@@ -1,4 +1,7 @@
 import {expect} from "chai";
+import {ABAPRelease, Release} from "../../../src/version";
+import {statementVersionFail, statementVersionOk} from "../_utils";
+import * as Statements from "../../../src/abap/2_statements/statements";
 import {runProgram} from "./syntax";
 
 describe("syntax.ts, boolc( ) and xsdbool( ) as the work area of APPEND and INSERT", () => {
@@ -35,14 +38,14 @@ FIELD-SYMBOLS <generic_n> TYPE generic_n.
 START-OF-SELECTION.
   ${statement}`;
 
-  const expectError = (type: string, statement: string, message: string) => {
-    const issues = runProgram(program(type, statement));
+  const expectError = (type: string, statement: string, message: string, release?: ABAPRelease) => {
+    const issues = runProgram(program(type, statement), undefined, release);
     expect(issues.length).to.equal(1, issues.map(i => i.getMessage()).join(", "));
     expect(issues[0].getMessage()).to.contain(message);
   };
 
-  const expectOk = (type: string, statement: string) => {
-    const issues = runProgram(program(type, statement));
+  const expectOk = (type: string, statement: string, release?: ABAPRelease) => {
+    const issues = runProgram(program(type, statement), undefined, release);
     expect(issues.length).to.equal(0, issues[0]?.getMessage());
   };
 
@@ -152,4 +155,36 @@ START-OF-SELECTION.
     it("a string expression, INSERT", () => expectOk("string", `INSERT boolc( i = 1 ) && s INTO TABLE tab.`));
     it("a functional method and a built-in function", () => expectOk("i", `APPEND strlen( s ) TO tab.\n  APPEND i + 1 TO tab.`));
   });
+
+  describe("boolc( ) in versions where the work area is not a Source", () => {
+    const byKey702 = byKey("boolc").filter(statement => statement.includes("DATA(") === false);
+    for (const statement of [`APPEND boolc( i = 1 ) TO tab.`, `INSERT boolc( i = 1 ) INTO tab INDEX 1.`, ...byKey702]) {
+      it("string, " + statement, () => expectOk("string", statement, Release.v702));
+    }
+    for (const type of ["c1", "c4", "n4", "i", "xstring", "ty_s"]) {
+      it(`${type}, APPEND`, () => expectOk(type, `APPEND boolc( i = 1 ) TO tab.`, Release.v702));
+      it(`${type}, INSERT INDEX`, () => expectOk(type, `INSERT boolc( i = 1 ) INTO tab INDEX 1.`, Release.v702));
+      it(`${type}, INTO TABLE`, () => expectError(type, `INSERT boolc( i = 1 ) INTO TABLE tab.`, "Types not compatible", Release.v702));
+    }
+    it("ty_deep, APPEND", () => expectError("ty_deep", `APPEND boolc( i = 1 ) TO tab.`, "Incompatible types", Release.v702));
+    it("the condition is checked, APPEND", () => expectError("string", `APPEND boolc( nope = 1 ) TO tab.`, "nope", Release.v702));
+    it("the condition is checked, INSERT", () => expectError("string", `INSERT boolc( nope = 1 ) INTO TABLE tab.`, "nope", Release.v702));
+    it("a predicate function", () => expectOk("string", `APPEND boolc( contains( val = s sub = s ) ) TO tab.`, Release.v702));
+    it("xsdbool( ) is newer", () => expectError("c1", `APPEND xsdbool( i = 1 ) TO tab.`, "requires 7.40", Release.v702));
+    it("not before 7.02", () => expectError("string", `APPEND boolc( i = 1 ) TO tab.`, "requires 7.02", Release.v700));
+  });
 });
+
+statementVersionOk([
+  {abap: "APPEND boolc( i = 1 AND s IS INITIAL ) TO tab.", rel: Release.v702},
+], "APPEND boolc", Statements.Append);
+
+statementVersionOk([
+  {abap: "INSERT boolc( i = 1 AND s IS INITIAL ) INTO TABLE tab.", rel: Release.v702},
+  {abap: "INSERT boolc( NOT i = 1 ) INTO tab INDEX 1.", rel: Release.v702},
+], "INSERT boolc", Statements.InsertInternal);
+
+statementVersionFail([
+  {abap: "APPEND boolc( i = 1 ) && s TO tab.", rel: Release.v702},
+  {abap: "APPEND boolc( i = 1 AND s IS INITIAL ) TO tab.", rel: Release.v700},
+], "APPEND boolc");

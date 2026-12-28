@@ -73,7 +73,7 @@ export class Append implements StatementSyntax {
 
     let source = node.findDirectExpression(Expressions.SimpleSource4);
     if (source === undefined) {
-      source = node.findDirectExpression(Expressions.Source);
+      source = node.findDirectExpression(Expressions.BoolcSource) ?? node.findDirectExpression(Expressions.Source);
     }
     if (source) {
       checkParenthesizedOperand(source, input);

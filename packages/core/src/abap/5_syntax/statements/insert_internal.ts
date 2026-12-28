@@ -59,7 +59,7 @@ export class InsertInternal implements StatementSyntax {
     if (initial === false) {
       source = node.findDirectExpression(Expressions.SimpleSource4);
       if (source === undefined) {
-        source = node.findDirectExpression(Expressions.Source);
+        source = node.findDirectExpression(Expressions.BoolcSource) ?? node.findDirectExpression(Expressions.Source);
       }
     }
     checkParenthesizedOperand(source, input);

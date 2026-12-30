@@ -217,12 +217,65 @@ describe("syntax, SELECT, types of inline declarations", () => {
     {column: "ltrim( code, '0' )", type: "c LENGTH 4"},
     {column: "upper( 'abc' )", type: "c LENGTH 3"},
     {column: "dats_add_days( day, 1 )", type: "d"},
-    {column: "replace( id, 'x', 'yy' )", type: undefined},
+    {column: "replace( id, 'x', 'yy' )", type: "c LENGTH 20"},
+    {column: "replace( id, 'xy', 'z' )", type: "c LENGTH 10"},
+    {column: "replace( id, 'abc', 'yyyy' )", type: "c LENGTH 13"},
+    {column: "replace( id, 'a ', 'yyy' )", type: "c LENGTH 30"},
+    {column: "replace( id, 'x', 'y ' )", type: "c LENGTH 10"},
+    {column: "replace( id, code, 'yy' )", type: "c LENGTH 20"},
+    {column: "replace( id, 'x', id )", type: "c LENGTH 100"},
+    {column: "replace( 'ab', 'abc', 'yyyy' )", type: "c LENGTH 2"},
+    {column: "replace( text, 'x', 'yy' )", type: "string"},
+    {column: "replace( id, @sy-uname, 'yy' )", type: undefined},
+    {column: "round( qty, 1 )", type: "i"},
+    {column: "round( tiny, 1 )", type: "i"},
+    {column: "round( precise, 1 )", type: "decfloat34"},
+    {column: "ceil( short )", type: "decfloat16"},
+    {column: "greatest( id, 'x' )", type: "c LENGTH 10"},
+    {column: "least( qty, 1 )", type: "i"},
+    {column: "bintohex( hash )", type: "c LENGTH 20"},
+    {column: "hextobin( id )", type: "x LENGTH 5"},
+    {column: "initcap( id )", type: "c LENGTH 10"},
+    {column: "uuid( )", type: "x LENGTH 16"},
+    {column: "utcl_current( )", type: "utclong"},
+    {column: "is_valid( day )", type: "i"},
+    {column: "extract_year( day )", type: "i"},
+    {column: "add_days( day, 1 )", type: "d"},
+    {column: "monthname( day )", type: "c LENGTH 9"},
+    {column: "tstmp_current_utctimestamp( )", type: "p LENGTH 8 DECIMALS 0"},
+    {column: "to_clob( id )", type: "string"},
+    {column: "abap_system_timezone( )", type: "c LENGTH 6"},
+    {column: "dats_to_datn( dats = day )", type: "d"},
+    {column: "tstmpl_from_utcl( utcl = utcl_current( ) )", type: "p LENGTH 11 DECIMALS 7"},
+    {column: "unit_conversion( quantity = amount, source_unit = CAST( 'KG' AS UNIT ), target_unit = CAST( 'G' AS UNIT( 3 ) ) )", type: "p LENGTH 6 DECIMALS 2"},
+    {column: "currency_conversion( source_currency = CAST( 'EUR' AS CUKY ), amount = amount, target_currency = CAST( 'USD' AS CUKY ), exchange_rate_date = day )", type: "p LENGTH 6 DECIMALS 2"},
+    // aggregation and window functions
+    {column: "string_agg( id, ',' )", type: "string"},
+    {column: "median( qty )", type: "i"},
+    {column: "stddev( ratio )", type: "f"},
+    {column: "corr( qty, qty )", type: "f"},
+    {column: "row_number( ) OVER( ORDER BY id )", type: "int8"},
+    {column: "lead( id ) OVER( ORDER BY id )", type: "c LENGTH 10"},
+    {column: "lag( 'a', 1, 'abc' ) OVER( ORDER BY id )", type: "c LENGTH 3"},
+    {column: "first_value( amount ) OVER( ORDER BY id )", type: "p LENGTH 6 DECIMALS 2"},
     // CAST
     {column: "CAST( qty AS CHAR( 11 ) )", type: "c LENGTH 11"},
     {column: "CAST( qty + 1 AS CHAR( 11 ) )", type: "c LENGTH 11"},
     {column: "CAST( id AS CHAR )", type: "c LENGTH 10"},
-    {column: "CAST( qty AS CHAR )", type: undefined},
+    {column: "CAST( qty AS CHAR )", type: "c LENGTH 11"},
+    {column: "CAST( tiny AS CHAR )", type: "c LENGTH 3"},
+    {column: "CAST( small AS CHAR )", type: "c LENGTH 6"},
+    {column: "CAST( big AS CHAR )", type: "c LENGTH 20"},
+    {column: "CAST( ratio AS CHAR )", type: "c LENGTH 24"},
+    {column: "CAST( short AS CHAR )", type: "c LENGTH 43"},
+    {column: "CAST( amount AS CHAR )", type: undefined},
+    {column: "CAST( qty AS NUMC )", type: undefined},
+    {column: "CAST( qty AS DEC )", type: "p LENGTH 6 DECIMALS 0"},
+    {column: "CAST( tiny AS DEC )", type: "p LENGTH 2 DECIMALS 0"},
+    {column: "CAST( big AS QUAN )", type: "p LENGTH 10 DECIMALS 0"},
+    {column: "CAST( ratio AS DEC )", type: "p LENGTH 16 DECIMALS 0"},
+    {column: "CAST( day AS DEC )", type: "p LENGTH 5 DECIMALS 0"},
+    {column: "CAST( amount AS CURR )", type: "p LENGTH 6 DECIMALS 2"},
     {column: "CAST( qty AS DEC( 13,2 ) )", type: "p LENGTH 7 DECIMALS 2"},
     {column: "CAST( qty AS DEC( 10 ) )", type: "p LENGTH 6 DECIMALS 0"},
     {column: "CAST( id AS NUMC( 5 ) )", type: "n LENGTH 5"},
@@ -325,9 +378,40 @@ ENDLOOP.`)).to.deep.equal([`Component "nonexist" not found in structure`]);
     expect(columnsOf(`SELECT id, qty + 1 AS p FROM zorders INTO @DATA(v).\nENDSELECT.`)).to.deep.equal(["id TYPE c LENGTH 10", "p TYPE i"]);
   });
 
-  it("UNION, the type of an expression depends on all the selects and stays void", () => {
-    const type = findType(`SELECT 'a' AS p FROM zorders UNION SELECT id AS p FROM zorders INTO TABLE @DATA(v).`, "Newest") as TableType;
-    expect((type.getRowType() as StructureType).getComponentByName("p")).to.be.instanceof(VoidType);
+  // UNION, INTERSECT and EXCEPT, the common type of all the selects
+  const setOperations: {lists: string[], columns: string[]}[] = [
+    {lists: ["'a' AS p", "UNION", "'abc' AS p"], columns: ["p TYPE c LENGTH 3"]},
+    {lists: ["'a' AS p", "UNION", "'abc' AS p", "UNION ALL", "id AS p"], columns: ["p TYPE c LENGTH 10"]},
+    {lists: ["id AS p, qty + 1 AS q", "UNION", "'abc' AS p, big AS q"], columns: ["p TYPE c LENGTH 10", "q TYPE int8"]},
+    {lists: ["left( id, 1 ) AS p", "INTERSECT", "id AS p"], columns: ["p TYPE c LENGTH 10"]},
+    {lists: ["'a' AS p", "EXCEPT", "id AS p"], columns: ["p TYPE c LENGTH 10"]},
+    {lists: ["id", "UNION", "id && 'x' AS id"], columns: ["id TYPE c LENGTH 11"]},
+    {lists: ["MAX( day ) AS p, code", "UNION", "day AS p, code"], columns: ["p TYPE d", "code TYPE n LENGTH 4"]},
+    {lists: ["amount AS p", "UNION", "amount AS p"], columns: ["p TYPE p LENGTH 6 DECIMALS 2"]},
+  ];
+
+  for (const {lists, columns} of setOperations) {
+    it(`${lists.join(" ")}, columns of an internal table`, () => {
+      const selects = lists.map((list, i) => i % 2 === 0 ? `SELECT ${list} FROM zorders` : list).join(" ");
+      expect(columnsOf(`${selects} INTO TABLE @DATA(v).`)).to.deep.equal(columns);
+    });
+  }
+
+  it("UNION, selects in parentheses, FIELDS and a work area", () => {
+    expect(columnsOf(`SELECT 'a' AS p FROM zorders
+      UNION ( SELECT 'abc' AS p FROM zorders UNION SELECT id AS p FROM zorders ) INTO TABLE @DATA(v).`))
+      .to.deep.equal(["p TYPE c LENGTH 10"]);
+    expect(columnsOf(`SELECT FROM zorders FIELDS 'a' AS p UNION SELECT FROM zorders FIELDS id AS p INTO TABLE @DATA(v).`))
+      .to.deep.equal(["p TYPE c LENGTH 10"]);
+    expect(columnsOf(`SELECT 'a' AS p, qty FROM zorders UNION SELECT id AS p, qty FROM zorders INTO @DATA(v).\nENDSELECT.`))
+      .to.deep.equal(["p TYPE c LENGTH 10", "qty TYPE i"]);
+  });
+
+  it("UNION, a column is void if the type is not known in one of the selects", () => {
+    const row = (findType(`SELECT id, id AS p FROM zorders UNION SELECT id, replace( id, @sy-uname, 'yy' ) AS p FROM zorders INTO TABLE @DATA(v).`, "Newest") as TableType)
+      .getRowType() as StructureType;
+    expect(row.getComponentByName("id")?.toABAP()).to.equal("c LENGTH 10");
+    expect(row.getComponentByName("p")).to.be.instanceof(VoidType);
   });
 
   it("a number as a column does not void the type of the others", () => {

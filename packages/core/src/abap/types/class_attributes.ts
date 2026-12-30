@@ -336,10 +336,11 @@ export class Attributes implements IAttributes {
       throw new Error("ClassAttribute, unexpected node, " + this.filename);
     }
 
-    input.scope.addIdentifier(found);
-
     const definition = node.findDirectExpression(Expressions.DataDefinition);
-    return new ClassAttribute(found, visibility, this.withReadOnly(found, definition), found.getValue());
+    const attr = new ClassAttribute(found, visibility, this.withReadOnly(found, definition), found.getValue());
+    // the scope of the definition gets the attribute itself, with its READ-ONLY, as the other scopes do
+    input.scope.addIdentifier(attr);
+    return attr;
   }
 
   /** adds AttributeReadOnly to the meta if the declaration has the addition READ-ONLY */

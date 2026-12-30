@@ -397,7 +397,7 @@ export class DDIC {
         }
         const packedLength = Math.ceil((parseInt(input.length, 10) + 1) / 2);
         const decimals = input.decimals === undefined ? 0 : parseInt(input.decimals, 10);
-        return new Types.PackedType(packedLength, decimals, extra);
+        return new Types.PackedType(packedLength, decimals, {...extra, digits: parseInt(input.length, 10)});
       }
       case "ACCP":
         return new Types.NumericType(6, extra); // YYYYMM

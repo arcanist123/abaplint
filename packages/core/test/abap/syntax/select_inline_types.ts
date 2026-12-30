@@ -7,7 +7,7 @@ import {ABAPObject} from "../../../src/objects/_abap_object";
 import {SyntaxLogic} from "../../../src/abap/5_syntax/syntax";
 import {Position} from "../../../src/position";
 import {AbstractType} from "../../../src/abap/types/basic/_abstract_type";
-import {StructureType, TableType, VoidType} from "../../../src/abap/types/basic";
+import {PackedType, StructureType, TableType, VoidType} from "../../../src/abap/types/basic";
 
 function field(name: string, attributes: string): string {
   return `<DD03P><FIELDNAME>${name}</FIELDNAME>${attributes}</DD03P>`;
@@ -36,6 +36,9 @@ const table = `<?xml version="1.0" encoding="utf-8"?>
   </DD03P_TABLE>
  </asx:values></asx:abap></abapGit>`;
 
+// a packed column with an even number of digits
+const amounts = table.replace(/ZORDERS/g, "ZAMOUNTS").replace("<LENG>000011</LENG><DECIMALS>", "<LENG>000010</LENG><DECIMALS>");
+
 const filename = "zfoobar.prog.abap";
 
 function buildRegistry(source: string, version: ReleaseName): Registry {
@@ -43,6 +46,7 @@ function buildRegistry(source: string, version: ReleaseName): Registry {
   const config = {...json, syntax: {...syntax, version}, rules: {parser_error: true, check_syntax: true}};
   const reg = new Registry(new Config(JSON.stringify(config)));
   reg.addFile(new MemoryFile(filename, source));
+  reg.addFile(new MemoryFile("zamounts.tabl.xml", amounts));
   reg.addFile(new MemoryFile("zorders.tabl.xml", table)).parse();
   return reg;
 }
@@ -152,7 +156,26 @@ describe("syntax, SELECT, types of inline declarations", () => {
     {column: "short + ratio", type: "decfloat16"},
     {column: "precise * amount", type: "decfloat34"},
     {column: "- amount", type: "p LENGTH 6 DECIMALS 2"},
-    {column: "amount + 1", type: undefined},
+    {column: "amount + 1", type: "p LENGTH 7 DECIMALS 2"},
+    {column: "amount * 2", type: "p LENGTH 12 DECIMALS 2"},
+    {column: "amount - amount", type: "p LENGTH 7 DECIMALS 2"},
+    {column: "amount * amount", type: "p LENGTH 12 DECIMALS 4"},
+    {column: "amount + big", type: "p LENGTH 12 DECIMALS 2"},
+    {column: "CAST( id AS DEC( 10,2 ) ) + tiny", type: "p LENGTH 6 DECIMALS 2"},
+    {column: "CAST( id AS DEC( 10,2 ) ) + qty", type: "p LENGTH 7 DECIMALS 2"},
+    {column: "CAST( id AS DEC( 10,2 ) ) * tiny", type: "p LENGTH 8 DECIMALS 2"},
+    {column: "CAST( id AS DEC( 10,2 ) ) * qty * qty", type: undefined},
+    {column: "qty + 5000000000", type: "p LENGTH 9 DECIMALS 0"},
+    {column: "qty + CAST( id AS DEC( 10 ) ) * tiny", type: "p LENGTH 8 DECIMALS 0"},
+    {column: "( qty + CAST( id AS DEC( 10 ) ) ) * tiny", type: "p LENGTH 8 DECIMALS 0"},
+    {column: "qty + qty + CAST( id AS DEC( 10 ) )", type: "p LENGTH 7 DECIMALS 0"},
+    {column: "CAST( id AS DEC( 10 ) ) + tiny * tiny", type: "p LENGTH 6 DECIMALS 0"},
+    {column: "SUM( amount ) + 1", type: "p LENGTH 7 DECIMALS 2"},
+    {column: "@sy-tabix + CAST( id AS DEC( 10 ) )", type: "p LENGTH 6 DECIMALS 0"},
+    {column: "CAST( id AS DEC( 31 ) ) + 1", type: "p LENGTH 16 DECIMALS 0"},
+    {column: "CAST( id AS DEC( 31,2 ) ) + 1", type: undefined},
+    {column: "amount + ratio", type: undefined},
+    {column: "amount + id", type: undefined},
     {column: "SUM( qty ) + 1", type: "i"},
     {column: "SUM( qty + 1 )", type: "i"},
     {column: "COUNT( * ) + 1", type: "int8"},
@@ -168,7 +191,10 @@ describe("syntax, SELECT, types of inline declarations", () => {
     {column: "CHAR`ab`", type: "c LENGTH 2"},
     {column: "INT8`5`", type: "int8"},
     {column: "RAW`AB12`", type: "x LENGTH 2"},
-    {column: "DEC`5.25`", type: undefined},
+    {column: "DEC`5.25`", type: "p LENGTH 2 DECIMALS 2"},
+    {column: "DEC`-0.25`", type: "p LENGTH 2 DECIMALS 2"},
+    {column: "CURR`12.30`", type: "p LENGTH 3 DECIMALS 2"},
+    {column: "QUAN`7`", type: "p LENGTH 1 DECIMALS 0"},
     {column: "UNIT`K`", type: "c LENGTH 2"},
     {column: "UNIT`KG`", type: "c LENGTH 2"},
     {column: "UNIT`KGM`", type: "c LENGTH 3"},
@@ -195,7 +221,9 @@ describe("syntax, SELECT, types of inline declarations", () => {
     {column: "CASE WHEN qty = 1 THEN day ELSE day END", type: "d"},
     {column: "CASE WHEN qty = 1 THEN id ELSE text END", type: "string"},
     {column: "CASE WHEN qty = 1 THEN amount ELSE amount END", type: "p LENGTH 6 DECIMALS 2"},
-    {column: "CASE WHEN qty = 1 THEN amount ELSE 1 END", type: undefined},
+    {column: "CASE WHEN qty = 1 THEN amount ELSE 1 END", type: "p LENGTH 7 DECIMALS 2"},
+    {column: "CASE WHEN qty = 1 THEN amount ELSE tiny END", type: "p LENGTH 6 DECIMALS 2"},
+    {column: "CASE WHEN qty = 1 THEN amount ELSE ratio END", type: undefined},
     {column: "CASE WHEN qty = 1 THEN CASE WHEN qty = 2 THEN 'abcd' END ELSE 'b' END", type: "c LENGTH 4"},
     // functions
     {column: "abs( qty )", type: "i"},
@@ -205,7 +233,17 @@ describe("syntax, SELECT, types of inline declarations", () => {
     {column: "coalesce( qty, 0 )", type: "i"},
     {column: "coalesce( id, 'x' )", type: "c LENGTH 10"},
     {column: "coalesce( day, '20200101' )", type: "c LENGTH 8"},
-    {column: "coalesce( amount, 0 )", type: undefined},
+    {column: "coalesce( amount, 0 )", type: "p LENGTH 7 DECIMALS 2"},
+    {column: "coalesce( CAST( id AS DEC( 10,2 ) ), big )", type: "p LENGTH 11 DECIMALS 2"},
+    {column: "coalesce( amount, short )", type: "decfloat16"},
+    {column: "abs( amount + 1 )", type: "p LENGTH 7 DECIMALS 2"},
+    {column: "div( CAST( id AS DEC( 10 ) ), 2 )", type: "p LENGTH 6 DECIMALS 0"},
+    {column: "mod( CAST( id AS DEC( 10 ) ), tiny )", type: "p LENGTH 2 DECIMALS 0"},
+    {column: "div( amount, 2 )", type: undefined},
+    {column: "round( amount, 1 )", type: "p LENGTH 7 DECIMALS 2"},
+    {column: "round( CAST( id AS DEC( 10,2 ) ), -1 )", type: "p LENGTH 6 DECIMALS 2"},
+    {column: "ceil( amount )", type: "p LENGTH 6 DECIMALS 0"},
+    {column: "floor( CAST( id AS DEC( 10,2 ) ) )", type: "p LENGTH 5 DECIMALS 0"},
     {column: "length( id )", type: "i"},
     {column: "instr( id, 'x' )", type: "i"},
     {column: "concat( id, 'x' )", type: "c LENGTH 11"},
@@ -268,7 +306,10 @@ describe("syntax, SELECT, types of inline declarations", () => {
     {column: "CAST( big AS CHAR )", type: "c LENGTH 20"},
     {column: "CAST( ratio AS CHAR )", type: "c LENGTH 24"},
     {column: "CAST( short AS CHAR )", type: "c LENGTH 43"},
-    {column: "CAST( amount AS CHAR )", type: undefined},
+    {column: "CAST( amount AS CHAR )", type: "c LENGTH 13"},
+    {column: "CAST( CAST( id AS DEC( 10,2 ) ) AS CHAR )", type: "c LENGTH 12"},
+    {column: "CAST( amount + 1 AS CHAR )", type: "c LENGTH 15"},
+    {column: "CAST( qty + qty AS CHAR )", type: "c LENGTH 11"},
     {column: "CAST( qty AS NUMC )", type: undefined},
     {column: "CAST( qty AS DEC )", type: "p LENGTH 6 DECIMALS 0"},
     {column: "CAST( tiny AS DEC )", type: "p LENGTH 2 DECIMALS 0"},
@@ -314,8 +355,12 @@ describe("syntax, SELECT, types of inline declarations", () => {
     {column: "division( tiny, 2, 3 )", type: "p LENGTH 4 DECIMALS 3"},
     {column: "division( small, 2, 3 )", type: "p LENGTH 5 DECIMALS 3"},
     {column: "division( big, 2, 3 )", type: "p LENGTH 12 DECIMALS 3"},
-    {column: "division( qty + 1, 2, 3 )", type: undefined},
-    {column: "division( amount, 2, 3 )", type: undefined},
+    {column: "division( qty + 1, 2, 3 )", type: "p LENGTH 8 DECIMALS 3"},
+    {column: "division( amount, 2, 3 )", type: "p LENGTH 7 DECIMALS 3"},
+    {column: "division( qty, amount, 3 )", type: "p LENGTH 8 DECIMALS 3"},
+    {column: "division( CAST( id AS DEC( 10,2 ) ), 2, 0 )", type: "p LENGTH 5 DECIMALS 0"},
+    {column: "division( amount, 2, 23 )", type: undefined},
+    {column: "division( ratio, 2, 3 )", type: undefined},
   ];
 
   for (const {column, type} of expressions) {
@@ -330,8 +375,27 @@ describe("syntax, SELECT, types of inline declarations", () => {
     });
   }
 
+  it("a host variable has the digits of the dictionary only if its type is from there", () => {
+    const calculate = (declaration: string) => typeOf(`${declaration}
+SELECT SINGLE @h * tiny + 1 AS p FROM zorders INTO @DATA(v).`);
+    // 10 digits, the type itself has 11 at most
+    expect(calculate("DATA h TYPE zamounts-amount.")).to.equal("p LENGTH 8 DECIMALS 2");
+    expect(calculate("TYPES ty TYPE zamounts-amount.\nDATA h TYPE ty.")).to.equal("p LENGTH 8 DECIMALS 2");
+    expect(calculate("SELECT SINGLE amount, tiny FROM zamounts INTO @DATA(row).\nDATA(h) = row-amount.")).to.equal("p LENGTH 8 DECIMALS 2");
+    expect(calculate("DATA h TYPE p LENGTH 6 DECIMALS 2.")).to.equal("p LENGTH 9 DECIMALS 2");
+    expect(calculate("SELECT SINGLE MAX( amount ) FROM zamounts INTO @DATA(h).")).to.equal("p LENGTH 9 DECIMALS 2");
+  });
+
+  it("the digits do not change the type", () => {
+    const type = findType(`SELECT SINGLE amount FROM zamounts INTO @DATA(v).`, "Newest") as PackedType;
+    expect(type.getDigits()).to.equal(10);
+    expect(type.getLength()).to.equal(6);
+    expect(type.toText()).to.equal(new PackedType(6, 2).toText());
+    expect(new PackedType(6, 2).getDigits()).to.equal(11);
+  });
+
   it("the other columns keep the type", () => {
-    const type = findType(`SELECT id, amount + 1 AS p, qty + 1 AS q FROM zorders INTO TABLE @DATA(v).`, "Newest") as TableType;
+    const type = findType(`SELECT id, amount + id AS p, qty + 1 AS q FROM zorders INTO TABLE @DATA(v).`, "Newest") as TableType;
     const row = type.getRowType() as StructureType;
     expect(row.getComponentByName("id")?.toABAP()).to.equal("c LENGTH 10");
     expect(row.getComponentByName("p")).to.be.instanceof(VoidType);
@@ -388,6 +452,7 @@ ENDLOOP.`)).to.deep.equal([`Component "nonexist" not found in structure`]);
     {lists: ["id", "UNION", "id && 'x' AS id"], columns: ["id TYPE c LENGTH 11"]},
     {lists: ["MAX( day ) AS p, code", "UNION", "day AS p, code"], columns: ["p TYPE d", "code TYPE n LENGTH 4"]},
     {lists: ["amount AS p", "UNION", "amount AS p"], columns: ["p TYPE p LENGTH 6 DECIMALS 2"]},
+    {lists: ["amount AS p", "UNION", "amount + 1 AS p"], columns: ["p TYPE p LENGTH 7 DECIMALS 2"]},
   ];
 
   for (const {lists, columns} of setOperations) {

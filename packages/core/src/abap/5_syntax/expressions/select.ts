@@ -670,7 +670,7 @@ export class Select {
     const sourceInfos = this.buildDatabaseSourceInfos(from, dbSources);
     const lookup: FieldTypeLookup = code => this.findFieldType(code, sourceInfos, input.scope);
     const expressions = new SQLExpressionType(lookup, input);
-    const typeOf: ColumnTyping["typeOf"] = field => expressions.infer(this.fieldNodes(field));
+    const typeOf: ColumnTyping["typeOf"] = field => expressions.typeOf(this.fieldNodes(field));
 
     // the type of a column of UNION, INTERSECT and EXCEPT depends on all the selects
     const others = this.findSetOperands(node).map(select => {

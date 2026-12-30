@@ -5,6 +5,8 @@ export type AbstractTypeData = {
   ddicName?: string,
   RTTIName?: string,
   description?: string,
+  /** number of decimal digits in the dictionary, DEC 10 and DEC 11 both have a length of 6 bytes */
+  digits?: number,
 };
 
 export abstract class AbstractType {

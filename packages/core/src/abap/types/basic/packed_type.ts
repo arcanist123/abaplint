@@ -23,6 +23,11 @@ export class PackedType extends AbstractType {
     return this.decimals;
   }
 
+  /** the number of digits including the decimals, the one of the dictionary type if there is one */
+  public getDigits(): number {
+    return this.data?.digits ?? this.length * 2 - 1;
+  }
+
   public toText() {
     return "```p LENGTH " + this.getLength() + " DECIMALS " + this.getDecimals() + "```";
   }

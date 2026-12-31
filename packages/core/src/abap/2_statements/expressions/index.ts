@@ -280,5 +280,6 @@ export * from "./value_body_line";
 export * from "./value_body_lines";
 export * from "./value_body";
 export * from "./value";
+export * from "./with_dynamic";
 export * from "./with_name";
 export * from "./write_offset_length";

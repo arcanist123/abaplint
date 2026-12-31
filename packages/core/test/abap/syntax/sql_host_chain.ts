@@ -202,4 +202,24 @@ describe("syntax, SELECT list, host variables with a dereferencing or an offset 
       expect(reads).to.include(name);
     }
   });
+
+  it("the same without a blank behind the commas", () => {
+    const behindComma = selects.map(s => s.replace(/, /g, ","))
+      .concat("SELECT f,coalesce( f,$ ) AS u,round( n,-2 ) AS v FROM ztab INTO TABLE @DATA(result).");
+    for (const select of behindComma) {
+      for (const field of ["@c", "@struc-c", "@ref->*-c", "@c+1(1)"]) {
+        expect(run(select.replace("$", field)).messages, select + field).to.deep.equal([]);
+      }
+      const {messages} = run(select.replace("$", "@nope"));
+      expect(messages.length, select + messages.join()).to.equal(1);
+      expect(messages[0], select).to.match(/"nope" not found/);
+    }
+
+    const {scope} = run("SELECT f,@c AS u,replace( f,@str,@struc-c ) AS v FROM ztab INTO TABLE @DATA(result).");
+    const reads = scope?.getData().references
+      .filter(r => r.referenceType === ReferenceType.DataReadReference).map(r => r.position.getName().toLowerCase());
+    for (const name of ["c", "str", "struc"]) {
+      expect(reads).to.include(name);
+    }
+  });
 });

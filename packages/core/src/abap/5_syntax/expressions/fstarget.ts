@@ -6,11 +6,12 @@ import {ReferenceType} from "../_reference";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 
 export class FSTarget {
-  public static runSyntax(node: ExpressionNode, input: SyntaxInput, type: AbstractType | undefined): void {
+  /** genericLength: the type is c, n, x or p without a length, see InlineFS */
+  public static runSyntax(node: ExpressionNode, input: SyntaxInput, type: AbstractType | undefined, genericLength = false): void {
 
     const inlinefs = node?.findDirectExpression(Expressions.InlineFS);
     if (inlinefs) {
-      InlineFS.runSyntax(inlinefs, input, type);
+      InlineFS.runSyntax(inlinefs, input, type, genericLength);
     }
 
     const target = node?.findDirectExpression(Expressions.TargetFieldSymbol);

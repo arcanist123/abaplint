@@ -20,8 +20,8 @@ export type SyntaxInput = {
   /** checks which can only run once the full object has been traversed, eg. PERFORM parameters,
    * the FORM might be defined after the PERFORM */
   deferred: (() => void)[],
-  /** the substring length of an operand which can be 0, see allowEmptySubstring */
-  emptySubstring?: INode,
+  /** the chain of an operand with fewer checks of its offset and length, see allowLooseSubstring */
+  looseSubstring?: INode,
   /** the statement is inside a LOOP structure */
   inLoop?: boolean,
   /** the statement is inside any loop structure, LOOP, DO, WHILE, SELECT etc. */

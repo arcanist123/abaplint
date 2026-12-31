@@ -101,9 +101,11 @@ export class ValueBody {
       }
     }
 
-    let type: AbstractType | undefined = undefined; // todo, this is only correct if there is a single source in the body
-    for (const s of node.findDirectExpressions(Expressions.Source)) {
-      type = Source.runSyntax(s, input, type);
+    // a table expression, and the operand behind its DEFAULT, which does not change the type
+    const [single, defaultValue] = node.findDirectExpressions(Expressions.Source);
+    let type = single ? Source.runSyntax(single, input) : undefined;
+    if (defaultValue && this.checkDefault(defaultValue, type, targetType, input)) {
+      return VoidType.get(CheckSyntaxKey);
     }
     for (const s of node.findDirectExpression(Expressions.ValueBase)?.findDirectExpressions(Expressions.Source) || []) {
       type = Source.runSyntax(s, input, type);
@@ -249,5 +251,23 @@ export class ValueBody {
       return {abap: "x", length: type.getLength()};
     }
     return undefined;
+  }
+
+  /** the operand behind DEFAULT is converted to the type of the result, "VALUE ty( itab[ 1 ] DEFAULT foo )", which is the
+   * type of the table expression if no type is given. Returns true if reported */
+  private static checkDefault(node: ExpressionNode, type: AbstractType | undefined, targetType: AbstractType | undefined,
+                              input: SyntaxInput): boolean {
+    const utils = new TypeUtils(input.scope);
+    // the source of a down cast, "sub ?= VALUE #( itab[ 1 ]-super DEFAULT foo )", keeps the type of the table expression
+    const resultType = targetType === undefined || targetType.isGeneric() || utils.isAssignable(type, targetType) === false
+      ? type : targetType;
+
+    const defaultType = Source.runSyntax(node, input, resultType);
+    if (utils.isAssignable(defaultType, resultType) || utils.isAssignable(defaultType, type)) {
+      return false;
+    }
+    const message = "The operand behind DEFAULT cannot be converted to the type of the table expression";
+    input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
+    return true;
   }
 }

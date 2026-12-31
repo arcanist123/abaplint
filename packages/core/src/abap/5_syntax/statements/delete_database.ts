@@ -2,7 +2,8 @@ import * as Expressions from "../../2_statements/expressions";
 import {StatementNode} from "../../nodes";
 import {Source} from "../expressions/source";
 import {Dynamic} from "../expressions/dynamic";
-import {DatabaseTable} from "../expressions/database_table";
+import {DatabaseTable, DatabaseTableSource} from "../expressions/database_table";
+import {findColumnsInCase} from "../expressions/_sql_case_columns";
 import {StatementSyntax} from "../_statement_syntax";
 import {SyntaxInput} from "../_syntax_input";
 import {checkDatabaseFields} from "../expressions/_check_database_fields";
@@ -12,9 +13,6 @@ export class DeleteDatabase implements StatementSyntax {
   public runSyntax(node: StatementNode, input: SyntaxInput): void {
 
     for (const s of node.findAllExpressions(Expressions.Source)) {
-      Source.runSyntax(s, input);
-    }
-    for (const s of node.findAllExpressions(Expressions.SimpleSource3)) {
       Source.runSyntax(s, input);
     }
 
@@ -30,8 +28,9 @@ export class DeleteDatabase implements StatementSyntax {
     }
 
     const dbtab = node.findFirstExpression(Expressions.DatabaseTable);
+    let dbSource: DatabaseTableSource = undefined;
     if (dbtab !== undefined) {
-      const dbSource = DatabaseTable.runSyntax(dbtab, input);
+      dbSource = DatabaseTable.runSyntax(dbtab, input);
       const fields = node.findAllExpressions(Expressions.SQLCompare)
         .map(compare => compare.findDirectExpression(Expressions.SQLFieldName)?.concatTokens().toUpperCase())
         .filter(field => field !== undefined);
@@ -39,6 +38,13 @@ export class DeleteDatabase implements StatementSyntax {
         fields.push(...orderBy.findAllExpressions(Expressions.SQLFieldName).map(field => field.concatTokens().toUpperCase()));
       }
       checkDatabaseFields(fields, [dbSource], input, node.getFirstToken());
+    }
+
+    const columnsInCase = findColumnsInCase(node, [dbSource], input);
+    for (const s of node.findAllExpressions(Expressions.SimpleSource3)) {
+      if (columnsInCase.has(s) === false) {
+        Source.runSyntax(s, input);
+      }
     }
 
   }

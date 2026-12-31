@@ -104,7 +104,8 @@ export function reclassifySelect(
   pragmas: readonly AbstractToken[],
 ): StatementNode {
   const children = [...node.getChildren()];
-  const top = node.findDirectExpression(Expressions.Select)?.getChildren() ?? [];
+  const query = node.findDirectExpression(Expressions.Select) ?? node.findDirectExpression(Expressions.WithDynamic);
+  const top = query?.getChildren() ?? [];
   if (stmt instanceof Statements.Select || stmt instanceof Statements.SelectLoop) {
     const loop = isSelectLoop(top);
     if (loop && stmt instanceof Statements.Select) {

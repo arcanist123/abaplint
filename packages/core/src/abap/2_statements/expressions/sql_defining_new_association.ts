@@ -19,7 +19,7 @@ export class SQLDefiningNewAssociation extends Expression {
       "AS",
       SQLAsName,
       "ON",
-      SQLCond,
+      new SQLCond(false, true),
     ));
   }
 }

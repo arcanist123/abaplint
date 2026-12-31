@@ -9,11 +9,13 @@ import {SQLLikeRegexpr} from "./sql_like_regexpr";
 
 export class SQLCompare extends Expression {
   public readonly inCase: boolean;
+  private readonly inOn: boolean;
 
-  /** inCase: a comparison in the condition of CASE */
-  public constructor(inCase: boolean = false) {
+  /** inCase: a comparison in the condition of CASE, inOn: in the ON condition of a join or an association */
+  public constructor(inCase: boolean = false, inOn: boolean = false) {
     super();
     this.inCase = inCase;
+    this.inOn = inOn;
   }
 
   public getRunnable(): IStatementRunnable {
@@ -34,7 +36,8 @@ export class SQLCompare extends Expression {
 
     // a dash without whitespace on either side is a component selector, eg. "host-comp"
     const minus = altPrio(tok(WDashW), tok(WDash), tok(DashW));
-    const arithmetic = seq(altPrio("+", minus, "*", "/"), altPrio(SQLFieldName, Integer));
+    const arithOperator = altPrio("+", minus, "*", "/");
+    const arithmetic = seq(arithOperator, altPrio(SQLFieldName, Integer));
     const arith = ver(Release.v750, plusPrio(arithmetic), {also: AlsoIn.OpenABAP});
 
     // in CASE the right side can be any calculation, "n > abs( m ) + 1", "n > m + @i", "n > - m" and "n > ( m + 1 )"
@@ -49,20 +52,24 @@ export class SQLCompare extends Expression {
     const chain = ver(Release.v750, plusPrio(seq("&&", character)), {also: AlsoIn.OpenABAP});
     // "-5" is a literal, so the minus is behind the source
     const calculation = altPrio(seq(altPrio(SQLCase, SQLAggregation, SQLFunction), starPrio(next)),
-                                seq(altPrio(source, minusOrParen, seq(tok(WDashW), at)), altPrio(chain, starPrio(next))));
-    const limit = this.inCase ? calculation : source;
+                                seq(altPrio(SQLPathForColumn, source, minusOrParen, seq(tok(WDashW), at)), altPrio(chain, starPrio(next))));
+    // outside of CASE a path on the right side needs a prefix like a column, "n = tab~\_assoc-n"
+    const operandRight = this.inOn ? source : altPrio(new SQLPathForColumn(true), source);
+    const limit = this.inCase ? calculation : operandRight;
     const between = seq("BETWEEN", limit, "AND", limit);
 
     // the left hand side can also concatenate with &&, the right hand side can not
-    const concat = seq("&&", altPrio(SQLFieldName, Integer, ConstantString, at));
-    const arithLeft = ver(Release.v750, plusPrio(altPrio(arithmetic, concat)), {also: AlsoIn.OpenABAP});
+    const column = this.inOn ? new SQLFieldName() : altPrio(SQLPathForColumn, SQLFieldName);
+    const concat = seq("&&", altPrio(column, Integer, ConstantString, at));
+    const arithLeft = ver(Release.v750, plusPrio(altPrio(seq(arithOperator, altPrio(column, Integer)), concat)), {also: AlsoIn.OpenABAP});
 
     const lhs = altPrio(SQLCase, SQLAggregation, SQLFunction, seq(ConstantString, optPrio(arithLeft)),
                         seq(altPrio(SQLPathForColumn, SQLAliasField, SQLFieldName, Integer), optPrio(arithLeft)),
                         seq(at, optPrio(arithLeft)));
     // SQL expressions on the right side of a WHERE comparison, from 7.55, "param EQ ( CASE ... END )"
     const parenCase = ver(Release.v755, seq(tok(WParenLeftW), SQLCase, tok(WParenRightW)), {also: AlsoIn.OpenABAP});
-    const value = altPrio(SQLAggregation, SQLFunction, seq(source, optPrio(arith)));
+    const calculated = seq(source, optPrio(arith));
+    const value = altPrio(SQLAggregation, SQLFunction, this.inOn ? calculated : altPrio(new SQLPathForColumn(true), calculated));
     const right = this.inCase ? calculation : altPrio(SQLCase, parenCase, value);
     const rhs = altPrio(seq(SQLCompareOperator, altPrio(sub, right)),
                         seq(optPrio("NOT"), altPrio(SQLIn, like, between)),

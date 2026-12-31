@@ -7,7 +7,7 @@ import {DatabaseTable, SQLAggregation, SQLAsName, SQLCond} from ".";
 export class SQLHierarchyAggregate extends Expression {
   public getRunnable(): IStatementRunnable {
     const startWhere = seq("START", "WHERE", SQLCond);
-    const join = seq("JOIN", DatabaseTable, "ON", SQLCond);
+    const join = seq("JOIN", DatabaseTable, "ON", new SQLCond(false, true));
     const measureItem = seq(SQLAggregation, "AS", SQLAsName);
     const measures = seq("MEASURES", measureItem, star(seq(",", measureItem)));
     const where = seq("WHERE", SQLCond);

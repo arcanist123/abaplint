@@ -1,7 +1,7 @@
 import * as Expressions from "../2_statements/expressions";
 import {ExpressionNode, TokenNode} from "../nodes";
 import {CharacterType, DateType, DecFloat16Type, DecFloat34Type, DecFloatType, FloatType, HexType, Integer8Type, IntegerType,
-  NumericType, PackedType, StringType, TimeType, UTCLongType, XStringType} from "../types/basic";
+  NumericType, PackedType, StringType, StructureType, TimeType, UTCLongType, XStringType} from "../types/basic";
 import {AbstractType} from "../types/basic/_abstract_type";
 import {DDIC} from "../../ddic";
 import {Issue} from "../../issue";
@@ -10,6 +10,8 @@ import {CurrentScope} from "./_current_scope";
 import {SyntaxInput} from "./_syntax_input";
 import {Constant} from "./expressions/constant";
 import {FieldChain} from "./expressions/field_chain";
+import {FieldLength} from "./expressions/field_length";
+import {FieldOffset} from "./expressions/field_offset";
 
 export type FieldTypeLookup = (code: string) => AbstractType | undefined;
 export type SQLNode = ExpressionNode | TokenNode;
@@ -125,6 +127,7 @@ export class SQLExpressionType {
   private hostType(node: ExpressionNode): AbstractType | undefined {
     const single = node.getChildren().length === 1 ? node.getFirstChild() : undefined;
     const chain = [node, single].find(n => n?.get() instanceof Expressions.SimpleFieldChain2
+      || n?.get() instanceof Expressions.SQLHostChain
       || n?.get() instanceof Expressions.FieldChain);
     if (!(chain instanceof ExpressionNode)) {
       return undefined;
@@ -133,10 +136,25 @@ export class SQLExpressionType {
     const issues: Issue[] = [];
     const type = FieldChain.runSyntax(chain, {...this.input, issues});
     // a generic host type cannot type the inline declaration, keep it voided
-    if (issues.length > 0 || type === undefined || type.isGeneric()) {
+    if (issues.length > 0 || type === undefined || type.isGeneric() || this.isUnknownSubstring(chain, type)) {
       return undefined;
     }
     return type;
+  }
+
+  /** a variable as the length, or as the offset without a length, or a part of a structure: the length is not known */
+  private isUnknownSubstring(chain: ExpressionNode, type: AbstractType): boolean {
+    const offset = chain.findDirectExpression(Expressions.FieldOffset);
+    const length = chain.findDirectExpression(Expressions.FieldLength);
+    if (offset === undefined && length === undefined) {
+      return false;
+    }
+    if (type instanceof StructureType) {
+      return true;
+    } else if (length !== undefined && FieldLength.isFull(length) === false) {
+      return FieldLength.value(length, this.input) === undefined;
+    }
+    return offset !== undefined && FieldOffset.value(offset, this.input) === undefined;
   }
 
   /** the type without the mark that it is from a literal, it is the type of a column */

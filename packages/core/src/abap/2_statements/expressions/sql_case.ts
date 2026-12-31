@@ -1,4 +1,4 @@
-import {SimpleFieldChain2, SQLAggregation, SQLFunction, SQLPathForColumn} from ".";
+import {SimpleFieldChain2, SQLAggregation, SQLFunction, SQLHostChain, SQLPathForColumn} from ".";
 import {Release} from "../../../version";
 import {DashW, WAt, WDash, WDashW, WParenLeftW, WParenRightW} from "../../1_lexer/tokens";
 import {Expression, ver, seq, tok, optPrio, opt, altPrio, starPrio, plusPrio, AlsoIn} from "../combi";
@@ -9,7 +9,7 @@ import {SQLFieldName} from "./sql_field_name";
 import {SQLSource} from "./sql_source";
 export class SQLCase extends Expression {
   public getRunnable(): IStatementRunnable {
-    const abap = seq(tok(WAt), SimpleFieldChain2);
+    const abap = seq(tok(WAt), altPrio(SQLHostChain, SimpleFieldChain2));
 
     const field = altPrio(SQLAggregation,
                           SQLCase,

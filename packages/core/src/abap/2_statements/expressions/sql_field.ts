@@ -1,5 +1,5 @@
 import {plusPrio, seq, ver, tok, Expression, optPrio, altPrio, AlsoIn} from "../combi";
-import {Constant, SQLFieldName, SQLAggregation, SQLCase, SQLAsName, SimpleFieldChain2, SQLTypedLiteral} from ".";
+import {Constant, SQLFieldName, SQLAggregation, SQLCase, SQLAsName, SimpleFieldChain2, SQLHostChain, SQLTypedLiteral} from ".";
 import {Release} from "../../../version";
 import {DashW, ParenLeftW, WAt, WDash, WDashW, WParenLeftW, WParenRight, WParenRightW} from "../../1_lexer/tokens";
 import {IStatementRunnable} from "../statement_runnable";
@@ -10,8 +10,8 @@ import {SQLPathForColumn} from "./sql_path_for_column";
 export class SQLField extends Expression {
   public getRunnable(): IStatementRunnable {
 
-    const atParen = seq(tok(ParenLeftW), SimpleFieldChain2, tok(WParenRightW));
-    const abap = ver(Release.v740sp05, seq(tok(WAt), altPrio(SimpleFieldChain2, atParen)), {also: AlsoIn.OpenABAP});
+    const atParen = seq(tok(ParenLeftW), altPrio(SQLHostChain, SimpleFieldChain2), tok(WParenRightW));
+    const abap = ver(Release.v740sp05, seq(tok(WAt), altPrio(SQLHostChain, SimpleFieldChain2, atParen)), {also: AlsoIn.OpenABAP});
 
     // a "-" without blanks is part of a name, "@sy-uname", and not a subtraction
     const operator = altPrio("+", tok(WDashW), tok(WDash), tok(DashW), "*", "/", "&&");

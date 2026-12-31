@@ -46,9 +46,19 @@ function isKnownAtRuntime(chain: ExpressionNode, name: string, input: SyntaxInpu
   if (/->|=>|\[/.test(name)) {
     return false;
   }
-  const first = chain.getChildren()[0];
-  return first.get() instanceof Expressions.SourceFieldSymbol
-    || input.scope.findVariable(first.concatTokens())?.getMeta().some(m => PARAMETERS.includes(m)) === true;
+  return chain.getChildren()[0].get() instanceof Expressions.SourceFieldSymbol || startsWithParameter(chain, input);
+}
+
+/** a formal parameter or a component of it, but not what a reference in it points to */
+export function isPartOfParameter(operand: ExpressionNode, input: SyntaxInput): boolean {
+  const chain = operand.findDirectExpression(Expressions.FieldChain);
+  return chain !== undefined && /->|=>|\[/.test(nameOf(operand)) === false && startsWithParameter(chain, input);
+}
+
+function startsWithParameter(chain: ExpressionNode, input: SyntaxInput): boolean {
+  const children = chain.getChildren();
+  return children[0].get() instanceof Expressions.SourceField
+    && findChainStart(children, input.scope).variable?.getMeta().some(m => PARAMETERS.includes(m)) === true;
 }
 
 /** the names of the components that lead from the range to the source, empty if both are the same data object, undefined

@@ -240,3 +240,11 @@ statementType([
 statementExpectFail([
   `WITH +a AS ( SELECT matnr FROM mara ) SELECT +matnr FROM +a INTO TABLE @DATA(lt).`,
 ], "WITH, + prefix requires a qualified field");
+
+statementExpectFail([
+  "WITH +a AS ( SELECT f n FROM ztab ) SELECT f FROM +a INTO TABLE @tab.",
+  "WITH +a AS ( SELECT f @sy-uname AS u FROM ztab ) SELECT f FROM +a INTO TABLE @tab.",
+  "WITH +a AS ( SELECT f, n, FROM ztab ) SELECT f FROM +a INTO TABLE @tab.",
+  "WITH +a AS ( SELECT FROM ztab FIELDS f n ) SELECT f FROM +a INTO TABLE @tab.",
+  "WITH +a AS ( SELECT f, n FROM ztab UNION SELECT f n FROM ztab ) SELECT f FROM +a INTO TABLE @tab.",
+], "WITH, the SELECT list of a common table expression is separated by commas");

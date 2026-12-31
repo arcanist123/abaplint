@@ -36,4 +36,30 @@ ${position.replace("$NAME", name)}`).map(i => i.getMessage());
     });
   }
 
+  const lists = [
+    "SELECT mandt, @row-$NAME AS u FROM t000",
+    "SELECT @row-$NAME AS u, mandt FROM t000",
+    "SELECT FROM t000 FIELDS mandt, @row-$NAME AS u",
+    "SELECT mandt, @row-$NAME && 'A' AS u FROM t000",
+    "SELECT mandt, mandt AS u FROM t000 UNION SELECT mandt, @row-$NAME AS u FROM t000",
+  ];
+
+  for (const list of lists) {
+    const run = (name: string) => runProgram(`
+TYPES: BEGIN OF ty_row,
+         mandt TYPE c LENGTH 3,
+       END OF ty_row.
+DATA tab TYPE STANDARD TABLE OF ty_row WITH DEFAULT KEY.
+DATA row TYPE ty_row.
+WITH +a AS ( ${list.replace("$NAME", name)} ) SELECT mandt FROM +a INTO TABLE @tab.`).map(i => i.getMessage());
+
+    it("component in a common table expression, fine: " + list, () => {
+      expect(run("mandt")).to.deep.equal([]);
+    });
+
+    it("component in a common table expression, unknown: " + list, () => {
+      expect(run("nope")).to.deep.equal([`Component "nope" not found in structure`]);
+    });
+  }
+
 });

@@ -133,6 +133,10 @@ export class Table extends AbstractObject {
           ? p.FIELDNAME.substring(".INCLU-".length) : "";
         if (lookup instanceof Types.StructureType) {
           for (const c of lookup.getComponents()) {
+            if (c.asInclude === true) {
+              // a group is another name for fields that are components themselves, it is not a field of the table
+              continue;
+            }
             ret.push(c.name + postfix);
           }
         }

@@ -13,8 +13,9 @@ export class SQLField extends Expression {
     return seq(SQLField.buildCalculation().calculation, optPrio(seq("AS", SQLAsName)));
   }
 
-  /** paren: a calculation in parentheses, calculation: possibly without parentheses */
-  public static buildCalculation(): {paren: IStatementRunnable, calculation: IStatementRunnable} {
+  /** paren: a calculation in parentheses, calculation: possibly without parentheses,
+   *  minusOrParen: one that starts with a minus or a parenthesis */
+  public static buildCalculation(): {paren: IStatementRunnable, calculation: IStatementRunnable, minusOrParen: IStatementRunnable} {
 
     const atParen = seq(tok(ParenLeftW), SimpleFieldChain2, tok(WParenRightW));
     const abap = ver(Release.v740sp05, seq(tok(WAt), altPrio(SimpleFieldChain2, atParen)), {also: AlsoIn.OpenABAP});
@@ -50,7 +51,9 @@ export class SQLField extends Expression {
 
     const arith = buildArith(altPrio(paren, parenField, field), altPrio(paren, parenFieldNoAgg, fieldNoAgg));
     const calculation = seq(optPrio("-"), altPrio(paren, field), optPrio(arith));
+    // a blank is needed in front of the minus, "n >-m" is not possible
+    const minusOrParen = seq(altPrio(seq(altPrio(tok(WDashW), tok(WDash)), altPrio(paren, field)), paren), optPrio(arith));
 
-    return {paren, calculation};
+    return {paren, calculation, minusOrParen};
   }
 }

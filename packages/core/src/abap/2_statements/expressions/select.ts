@@ -10,7 +10,10 @@ export class Select extends Expression {
     const into = altPrio(SQLIntoTable, SQLIntoStructure, SQLIntoList);
 
     const standalone = altPrio(
-      seq("SINGLE", optPrio(verNotLang(LanguageVersion.KeyUser, "FOR UPDATE")), buildSelectSingleCore(true)),
+      seq("SINGLE", altPrio(
+        seq(verNotLang(LanguageVersion.KeyUser, "FOR UPDATE"), buildSelectSingleCore(true)),
+        buildSelectSingleCore(true, true),
+      )),
       buildSelectCore(true),
     );
 

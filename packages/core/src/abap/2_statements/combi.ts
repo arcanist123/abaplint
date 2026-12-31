@@ -1335,3 +1335,36 @@ class StopBefore1 implements IStatementRunnable {
 export function stopBefore1(...words: string[]): IStatementRunnable {
   return new StopBefore1(words);
 }
+
+type TokenClass = new (p: Position, s: string) => Tokens_Token;
+
+class StopBeforeTok implements IStatementRunnable {
+  private readonly types: TokenClass[];
+  public constructor(types: TokenClass[]) { this.types = types; }
+  public listKeywords(): string[] { return []; }
+  public getUsing(): string[] { return []; }
+  public run(r: Result[]): Result[] {
+    // only copy when something is filtered out
+    let result: Result[] | undefined = undefined;
+    for (let i = 0; i < r.length; i++) {
+      const input = r[i];
+      const next = input.peek();
+      if (next !== undefined && this.types.includes(next.constructor as TokenClass)) {
+        if (result === undefined) {
+          result = r.slice(0, i);
+        }
+        continue;
+      }
+      result?.push(input);
+    }
+    return result ?? r;
+  }
+  public railroad() { return "Railroad.Terminal('stopBefore(" + this.types.map(t => t.name).join("|") + ")')"; }
+  public toStr() { return "stopBefore(" + this.types.map(t => t.name).join(",") + ")"; }
+  public first() { return [""]; }
+}
+
+/** like stopBefore1, by the type of the token, so with or without blanks around it */
+export function stopBeforeTok(...types: TokenClass[]): IStatementRunnable {
+  return new StopBeforeTok(types);
+}

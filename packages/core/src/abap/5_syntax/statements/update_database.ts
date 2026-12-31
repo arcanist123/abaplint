@@ -74,14 +74,19 @@ export class UpdateDatabase implements StatementSyntax {
 
   }
 
-  /** the old form, a list without commas, cannot have functions */
+  /** the old form, a list without commas, cannot have functions, and a list with a dynamic part cannot mix both forms */
   private checkSeparators(node: StatementNode, input: SyntaxInput): void {
-    const assignments = node.findDirectExpressions(Expressions.SQLFieldAndValue);
-    if (assignments.some(a => a.findDirectExpression(Expressions.SQLFunction) !== undefined) === false) {
+    const children = node.getChildren();
+    const assignments = children.filter(c => c.get() instanceof Expressions.SQLFieldAndValue
+      || c.get() instanceof Expressions.Dynamic);
+    const hasFunction = node.findDirectExpressions(Expressions.SQLFieldAndValue)
+      .some(a => a.findDirectExpression(Expressions.SQLFunction) !== undefined);
+    const hasDynamic = assignments.some(a => a.get() instanceof Expressions.Dynamic);
+    const hasComma = children.some(c => c.getFirstToken().getStr() === ",");
+    if (hasFunction === false && (hasDynamic === false || hasComma === false)) {
       return;
     }
 
-    const children = node.getChildren();
     for (const assignment of assignments.slice(1)) {
       if (children[children.indexOf(assignment) - 1].getFirstToken().getStr() !== ",") {
         const message = "UPDATE, the assignments behind SET must be separated by commas";

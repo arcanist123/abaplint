@@ -64,6 +64,8 @@ ENDCLASS.
 DATA i TYPE i.
 DATA: BEGIN OF s, a TYPE i, END OF s.
 DATA t LIKE STANDARD TABLE OF s WITH EMPTY KEY.
+DATA dyn TYPE string.
+DATA lines TYPE STANDARD TABLE OF string WITH EMPTY KEY.
 `;
 
 function files(statement: string) {
@@ -80,7 +82,7 @@ function run(statement: string): string[] {
   return runMulti(files(statement)).map(i => i.getMessage());
 }
 
-describe("syntax, UPDATE SET with SQL functions", () => {
+describe("syntax, UPDATE SET with SQL functions and dynamic parts", () => {
 
   const ok = [
     "UPDATE ztab SET n = abs( n ).",
@@ -101,6 +103,19 @@ describe("syntax, UPDATE SET with SQL functions", () => {
     "UPDATE (s) SET nope = abs( nope ).",
     "UPDATE ztab SET n = 1 m = 2.",
     "UPDATE ztab SET n = n + 1 m = i.",
+    "UPDATE ztab SET n = 1, (dyn).",
+    "UPDATE ztab SET (dyn), n = 1 WHERE c = 'a'.",
+    "UPDATE ztab SET (dyn), (lines).",
+    "UPDATE ztab SET n = 1 (dyn).",
+    "UPDATE ztab SET (dyn) n = 1.",
+    "UPDATE ztab SET (dyn) (lines) WHERE (lines).",
+    "UPDATE ztab SET n = 1, (dyn), m = 2.",
+    "UPDATE ztab SET n = i (dyn) m = i.",
+    "UPDATE ztab SET n = abs( n ), (dyn).",
+    "UPDATE ztab SET (dyn), n = abs( n ).",
+    "UPDATE ztab SET: n = 1, (dyn).",
+    "UPDATE (dyn) SET nope = 1, (dyn).",
+    "UPDATE ztab SET ('N = 1'), (dyn).",
   ];
   for (const abap of ok) {
     it("ok, " + abap, () => {
@@ -120,6 +135,18 @@ describe("syntax, UPDATE SET with SQL functions", () => {
     ["UPDATE ztab SET n = abs( n ) m = 5.", "separated by commas"],
     ["UPDATE ztab SET m = m + 5 n = abs( n ).", "separated by commas"],
     ["UPDATE ztab SET m = 5 n = n + abs( n ).", "separated by commas"],
+    ["UPDATE ztab SET n = abs( n ) (dyn).", "separated by commas"],
+    ["UPDATE ztab SET (dyn) n = abs( n ).", "separated by commas"],
+    ["UPDATE ztab SET n = 1, (dyn) m = 2.", "separated by commas"],
+    ["UPDATE ztab SET n = 1 (dyn), m = 2.", "separated by commas"],
+    ["UPDATE ztab SET (dyn), (dyn) (dyn).", "separated by commas"],
+    ["UPDATE ztab SET n = 1, (nope).", "nope"],
+    ["UPDATE ztab SET (nope), n = 1.", "nope"],
+    ["UPDATE ztab SET (dyn) (nope).", "nope"],
+    ["UPDATE ztab SET (dyn), (s-nope).", "nope"],
+    ["UPDATE ztab SET nope = 1, (dyn).", "nope"],
+    ["UPDATE ztab SET (dyn) nope = 1.", "nope"],
+    ["UPDATE ztab SET (dyn), n = 1 WHERE nope = 1.", "nope"],
   ];
   for (const [abap, expected] of error) {
     it("error, " + abap, () => {
@@ -135,6 +162,22 @@ describe("syntax, UPDATE SET with SQL functions", () => {
   DATA lv_two TYPE i.
   DATA lv_three TYPE i.
   UPDATE ztab SET n = abs( @lv_one ), m = m + coalesce( m, @( lv_two + 1 ) ).
+ENDFORM.`;
+    const reg = new Registry();
+    reg.addFile(new MemoryFile("ztab.tabl.xml", ztab));
+    reg.addFile(new MemoryFile("zfoobar.prog.abap", abap));
+    reg.parse();
+    const messages = new UnusedVariables().initialize(reg).run(reg.getObject("PROG", "ZFOOBAR")!).map(i => i.getMessage());
+    expect(messages.length).to.equal(1);
+    expect(messages[0]).to.contain("lv_three");
+  });
+
+  it("the variables of all dynamic parts are used", () => {
+    const abap = `FORM foo.
+  DATA lv_one TYPE string.
+  DATA lv_two TYPE string.
+  DATA lv_three TYPE string.
+  UPDATE ztab SET (lv_one), n = 1, (lv_two).
 ENDFORM.`;
     const reg = new Registry();
     reg.addFile(new MemoryFile("ztab.tabl.xml", ztab));

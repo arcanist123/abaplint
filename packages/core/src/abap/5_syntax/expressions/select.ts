@@ -670,12 +670,33 @@ export class Select {
     const sourceInfos = this.buildDatabaseSourceInfos(from, dbSources);
     const lookup: FieldTypeLookup = code => this.findFieldType(code, sourceInfos, input.scope);
     const expressions = new SQLExpressionType(lookup, input);
-    // the type of a column of UNION depends on all the selects
-    const isUnion = node.findDirectExpression(Expressions.SQLSetOp) !== undefined;
+    const typeOf: ColumnTyping["typeOf"] = field => expressions.infer(this.fieldNodes(field));
+
+    // the type of a column of UNION, INTERSECT and EXCEPT depends on all the selects
+    const others = this.findSetOperands(node).map(select => {
+      const selectFrom = select.findDirectExpression(Expressions.SQLFrom)!;
+      const sources = selectFrom.findAllExpressions(Expressions.DatabaseTable).map(t =>
+        input.scope.getDDIC().lookupTableOrView2(t.getFirstToken().getStr()));
+      return {fields: this.findFields(select), columns: this.columnTyping(select, selectFrom, sources, input)};
+    });
+    if (others.length === 0) {
+      return {typeOf};
+    }
+    const fields = this.findFields(node).map(f => f.expression);
     return {
-      typeOf: field => isUnion && this.findColumnName(field) === undefined
-        ? undefined : expressions.infer(this.fieldNodes(field)),
+      typeOf: field => {
+        const type = typeOf(field);
+        const index = fields.indexOf(field.expression);
+        const types = others.map(o => o.fields.length === fields.length ? o.columns.typeOf(o.fields[index]) : undefined);
+        return type && (SQLExpressionType.typeOfSetOperation([type, ...types]) || VoidType.get("SELECT_union"));
+      },
     };
+  }
+
+  /** the other selects of UNION, INTERSECT and EXCEPT, also in parentheses */
+  private static findSetOperands(node: ExpressionNode): ExpressionNode[] {
+    return node.findDirectExpressionsMulti([Expressions.SQLSetOp, Expressions.SQLSetOpGroup]).flatMap(n =>
+      n.findDirectExpression(Expressions.SQLFrom) ? [n] : this.findSetOperands(n));
   }
 
   private static buildDatabaseSourceInfos(from: ExpressionNode,

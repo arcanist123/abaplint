@@ -20,6 +20,17 @@ function bufferAndConnection(...others: IStatementRunnable[]): IStatementRunnabl
   return anyOrder([new SQLBypassingBuffer(), verNotLang(LanguageVersion.KeyUser, DatabaseConnection), ...others]);
 }
 
+/** BYPASSING BUFFER and CONNECTION are possible in front of each of the clauses, in any order, but each of them only once in total */
+function bufferAndConnectionInFrontOf(...clauses: IStatementRunnable[]): IStatementRunnable {
+  const build = (additions: readonly IStatementRunnable[], parts: readonly IStatementRunnable[]): IStatementRunnable => {
+    const [part, ...next] = parts;
+    const withoutAddition = next.length === 0 ? part : seq(part, build(additions, next));
+    return additions.reduceRight((other, addition) =>
+      altPrio(seq(addition, build(additions.filter(a => a !== addition), parts)), other), withoutAddition);
+  };
+  return build([new SQLBypassingBuffer(), verNotLang(LanguageVersion.KeyUser, DatabaseConnection)], clauses);
+}
+
 /** Behind the target of a trailing INTO there is either OPTIONS or the obsolete additions, PRIVILEGED ACCESS is the first of them.
  * The other clauses, such as UP TO, are in front of OPTIONS, or in any order with BYPASSING BUFFER and CONNECTION */
 export function additionsBehindInto(...others: IStatementRunnable[]): IStatementRunnable {
@@ -68,16 +79,14 @@ export function buildSelectSingleCore(allowInto = false, allowForUpdate = false)
         whereClause, groupHaving, optPrio(SQLHints), optPrio(SQLOptions)),
     seq(whereClause, groupHaving, trailingOpts));
 
-  const singleAfterFrom = seq(
-    SQLFrom, client, bufferAndConnection(),
-    altPrio(
-      seq(intoSingle, afterEarlyInto),
-      seq(optPrio(sqlFields), whereAndInto),
-    ),
-  );
-  const singleIntoBeforeFrom = seq(intoSingle, SQLFrom, client, bufferAndConnection(), whereClause, groupHaving, trailingOpts);
+  const from = seq(SQLFrom, client);
+  const singleAfterFrom = bufferAndConnectionInFrontOf(from, altPrio(
+    seq(intoSingle, afterEarlyInto),
+    seq(optPrio(sqlFields), whereAndInto),
+  ));
+  const singleIntoBeforeFrom = bufferAndConnectionInFrontOf(intoSingle, from, seq(whereClause, groupHaving, trailingOpts));
 
-  return seq(fieldList, byp, altPrio(singleIntoBeforeFrom, singleAfterFrom));
+  return seq(fieldList, altPrio(singleIntoBeforeFrom, singleAfterFrom));
 }
 
 export function buildSelectCore(allowInto = false, allowOrderBy = true): IStatementRunnable {

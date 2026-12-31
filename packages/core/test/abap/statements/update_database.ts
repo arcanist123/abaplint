@@ -30,6 +30,9 @@ const tests = [
   "UPDATE zfoo FROM @ls_wa.",
   "UPDATE zfoo CLIENT SPECIFIED FROM @ls_wa.",
   "UPDATE zfoo CLIENT SPECIFIED FROM TABLE @lt_wa.",
+  "UPDATE ztab SET a = b c = d.",
+  "UPDATE ztab SET a = a + 1 b = 2.",
+  "UPDATE ztab SET left = right + 1 abs = left.",
 ];
 
 statementType(tests, "UPDATE", Statements.UpdateDatabase);
@@ -40,6 +43,65 @@ const arithFail = [
 ];
 
 statementExpectFail(arithFail, "UPDATE SET arithmetic restricted to + and -");
+
+statementVersionOk([
+  "n = abs( n )",
+  "n = ABS( N )",
+  "n = n + abs( m ) WHERE c = 'a'",
+  "n = n - abs( 1 )",
+  "n = n -abs( 1 )",
+  "n = abs( n + 1 )",
+  "n = abs( abs( n ) )",
+  "n = coalesce( n, 1 )",
+  "n = coalesce( n, m, 1 )",
+  "n = coalesce( abs( n ), m, @i )",
+  "c = upper( c ), n = 1",
+  "n = 1, m = m + abs( 1 ), c = upper( c )",
+  "c = concat( 'a', substring( c, 1, 2 ) )",
+  "c = CAST( 'a' AS CHAR( 10 ) )",
+  "n = n + CAST( '1' AS INT4 )",
+  "n = abs( CASE WHEN n = 1 THEN 1 ELSE 2 END )",
+  "n = abs( @i )",
+  "n = abs( @( i + 1 ) )",
+  "n = abs( @( lcl=>m( 1 ) ) )",
+  "n = INT4`5`",
+  "n = abs( ztab~n )",
+  "ztab~n = ztab~n + abs( 1 )",
+  "d = dats_add_days( d, 1 )",
+  "n = extract_year( d )",
+  "p = p + currency_conversion( amount = p, source_currency = w, target_currency = @cu, exchange_rate_date = d )",
+  "n = abs( n ) WHERE abs( n ) = abs( m )",
+  "n = abs( n ) OPTIONS USING CLIENT '100'",
+].map(set => ({abap: "UPDATE ztab SET " + set + ".", rel: Release.v816})), "UPDATE SET with functions", Statements.UpdateDatabase);
+
+statementVersionOk([
+  {abap: "UPDATE ztab USING CLIENT @lv SET n = abs( n ).", rel: Release.v816},
+  {abap: "UPDATE ztab CONNECTION (con) SET n = abs( n ).", rel: Release.v816},
+  {abap: "UPDATE (tab) SET n = abs( n ).", rel: Release.v816},
+], "UPDATE SET with functions, additions", Statements.UpdateDatabase);
+
+statementVersionFail([
+  "n = abs( n ) + 1",
+  "n = abs( n ) - m",
+  "n = abs( n ) + abs( n )",
+  "n = 1 + abs( n )",
+  "n = n + m + abs( 1 )",
+  "n = n + abs( 1 ) + 1",
+  "n = n * abs( 1 )",
+  "n = - abs( 1 )",
+  "n = n * 2",
+  "n = ( n + 1 )",
+  "n = ( abs( 1 ) )",
+  "c = c && 'a'",
+  "n = CASE WHEN n = 1 THEN 1 ELSE 2 END",
+  "n = max( n )",
+  "n = COUNT( * )",
+  "n = n + SUM( n )",
+  "n = nofunc( n )",
+  "n = abs( n, 1 )",
+  "n = abs( )",
+  "n = abs( 1 ),",
+].map(set => ({abap: "UPDATE ztab SET " + set + ".", rel: Release.v816})), "UPDATE SET, not possible with functions");
 
 statementVersionOk([
   {abap: `UPDATE zalpha FROM TABLE @utab MAPPING FROM ENTITY.`, rel: Release.v816},

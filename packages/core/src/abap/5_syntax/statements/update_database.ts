@@ -8,7 +8,7 @@ import {Identifier} from "../../1_lexer/tokens/identifier";
 import {DatabaseTable} from "../expressions/database_table";
 import {Dynamic} from "../expressions/dynamic";
 import {StatementSyntax} from "../_statement_syntax";
-import {SyntaxInput} from "../_syntax_input";
+import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {checkDatabaseFields} from "../expressions/_check_database_fields";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {DatabaseTableSource} from "../expressions/database_table";
@@ -21,14 +21,23 @@ export class UpdateDatabase implements StatementSyntax {
     const dbtab = node.findFirstExpression(Expressions.DatabaseTable);
     if (dbtab !== undefined) {
       dbSource = DatabaseTable.runSyntax(dbtab, input);
-      const fields = node.findAllExpressions(Expressions.SQLFieldAndValue)
+      const assignments = node.findAllExpressions(Expressions.SQLFieldAndValue);
+      const fields = assignments
         .flatMap(fieldAndValue => fieldAndValue.findDirectExpressions(Expressions.SQLFieldName))
         .map(field => field.concatTokens().toUpperCase());
+      // an unescaped name in a function is always a column
+      fields.push(...assignments
+        .flatMap(fieldAndValue => fieldAndValue.findAllExpressionsRecursive(Expressions.SQLFunctionInput))
+        .flatMap(argument => argument.findDirectExpressions(Expressions.SQLFieldName))
+        .map(field => field.concatTokens().toUpperCase())
+        .filter(field => field !== "NULL"));
       fields.push(...node.findAllExpressions(Expressions.SQLCompare)
         .map(compare => compare.findDirectExpression(Expressions.SQLFieldName)?.concatTokens().toUpperCase())
         .filter(field => field !== undefined));
       checkDatabaseFields(fields, [dbSource], input, node.getFirstToken());
     }
+
+    this.checkSeparators(node, input);
 
     const tableName = node.findDirectExpression(Expressions.DatabaseTable);
     const tokenName = tableName?.getFirstToken();
@@ -63,5 +72,22 @@ export class UpdateDatabase implements StatementSyntax {
       input.scope.pop(node.getLastToken().getEnd());
     }
 
+  }
+
+  /** the old form, a list without commas, cannot have functions */
+  private checkSeparators(node: StatementNode, input: SyntaxInput): void {
+    const assignments = node.findDirectExpressions(Expressions.SQLFieldAndValue);
+    if (assignments.some(a => a.findDirectExpression(Expressions.SQLFunction) !== undefined) === false) {
+      return;
+    }
+
+    const children = node.getChildren();
+    for (const assignment of assignments.slice(1)) {
+      if (children[children.indexOf(assignment) - 1].getFirstToken().getStr() !== ",") {
+        const message = "UPDATE, the assignments behind SET must be separated by commas";
+        input.issues.push(syntaxIssue(input, assignment.getFirstToken(), message));
+        return;
+      }
+    }
   }
 }

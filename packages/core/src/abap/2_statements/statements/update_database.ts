@@ -1,17 +1,21 @@
 import {IStatement} from "./_statement";
 import {LanguageVersion} from "../../../version";
-import {seq, opt, optPrio, alt, altPrio, star, ver, verNotLang} from "../combi";
+import {seq, opt, optPrio, alt, altPrio, star, ver, verNotLang, stopBeforeTok} from "../combi";
 import {SQLSource, DatabaseTable, Dynamic, SQLFieldAndValue, SQLCond, DatabaseConnection, SQLClient, ComponentName, SQLIndicators, SQLMappingFromEntity, SQLDmlOptions} from "../expressions";
+import {ParenLeft} from "../../1_lexer/tokens";
 import {IStatementRunnable} from "../statement_runnable";
 import {Release} from "../../../version";
 
 export class UpdateDatabase implements IStatement {
 
   public getMatcher(): IStatementRunnable {
-    const parameters = seq(SQLFieldAndValue, star(seq(opt(","), SQLFieldAndValue)));
+    const assignment = altPrio(Dynamic, SQLFieldAndValue);
+    // without a comma a blank is needed, "(dyn) (dyn)"
+    const separator = altPrio(",", stopBeforeTok(ParenLeft));
+    const assignments = seq(assignment, star(seq(separator, assignment)));
 
     const set = seq("SET",
-                    alt(parameters, Dynamic),
+                    assignments,
                     opt(seq("WHERE", SQLCond)));
 
     const setStructure = seq("INDICATORS SET STRUCTURE", ComponentName);

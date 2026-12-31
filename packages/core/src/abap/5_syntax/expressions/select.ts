@@ -143,14 +143,15 @@ export class Select {
       SQLCompare.runSyntax(s, input, dbSources);
     }
 
-    // "GROUP BY (name)", "CLIENT SPECIFIED (name)" and "CONNECTION (name)"
-    const options = node.findDirectExpressions(Expressions.SQLOptions)
-      .flatMap(o => o.findDirectExpressions(Expressions.DatabaseConnection));
-    for (const o of [...options,
-      ...node.findDirectExpressionsMulti([Expressions.SQLGroupBy, Expressions.SQLClient, Expressions.DatabaseConnection])]) {
+    // "GROUP BY (name)" and "CONNECTION (name)"
+    for (const o of node.findDirectExpressionsMulti([Expressions.SQLGroupBy, Expressions.DatabaseConnection])) {
       for (const d of o.findDirectExpressions(Expressions.Dynamic)) {
         Dynamic.runSyntax(d, input);
       }
+    }
+    // "CLIENT SPECIFIED (name)", "USING CLIENT @client", and the same and "CONNECTION (name)" behind OPTIONS
+    for (const s of node.findDirectExpressionsMulti([Expressions.SQLClient, Expressions.SQLOptions])) {
+      SQLHostVariables.runSyntax(s, input);
     }
     // the field list and the select behind UNION, their conditions are part of the loop over SQLCompare above
     const others = [Expressions.SQLFieldList, Expressions.SQLFieldListLoop, Expressions.SQLFields,

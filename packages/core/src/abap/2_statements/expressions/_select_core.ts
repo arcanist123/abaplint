@@ -33,21 +33,30 @@ export function buildSelectSingleCore(allowInto = false, allowForUpdate = false)
     return seq(fieldList, singleBody);
   }
 
-  const afterWhere = seq(groupHaving, trailingOpts, optPrio(intoSingle), conn, optPrio(privileged));
+  // behind the target there is either OPTIONS or the obsolete additions, PRIVILEGED ACCESS is the first of them
+  const bufferAndConnection = per(SQLBypassingBuffer, verNotLang(LanguageVersion.KeyUser, DatabaseConnection));
+  const obsoleteAdditions = seq(optPrio(privileged), optPrio(bufferAndConnection));
+  const trailingInto = seq(intoSingle, altPrio(SQLOptions, obsoleteAdditions));
+
+  const afterWhere = seq(groupHaving, trailingOpts, optPrio(trailingInto));
   let whereAndInto = seq(whereClause, afterWhere);
   if (allowForUpdate) {
     // needs WHERE and a trailing INTO, and excludes GROUP BY and HAVING. Only OPTIONS can follow
     const forUpdate = ver(Release.v757, verNotLang(LanguageVersion.KeyUser, seq("FOR UPDATE", optPrio("NOWAIT"))));
-    const beforeForUpdate = seq(optPrio(privileged),
-                                optPrio(per(SQLBypassingBuffer, verNotLang(LanguageVersion.KeyUser, DatabaseConnection))));
-    const intoForUpdate = seq(optPrio(SQLHints), intoSingle, beforeForUpdate, forUpdate, optPrio(SQLOptions));
+    const intoForUpdate = seq(optPrio(SQLHints), intoSingle, obsoleteAdditions, forUpdate, optPrio(SQLOptions));
     whereAndInto = altPrio(seq(where, altPrio(intoForUpdate, afterWhere)), afterWhere);
   }
+
+  // INTO directly behind FROM: the other clauses can follow, or it is a trailing INTO without WHERE
+  const afterEarlyInto = altPrio(
+    seq(privileged, optPrio(bufferAndConnection)),
+    seq(bufferAndConnection, whereClause, groupHaving, optPrio(SQLHints), optPrio(SQLOptions)),
+    seq(whereClause, groupHaving, trailingOpts));
 
   const singleAfterFrom = seq(
     SQLFrom, client, byp, conn,
     altPrio(
-      seq(intoSingle, byp, whereClause, groupHaving, trailingOpts),
+      seq(intoSingle, afterEarlyInto),
       seq(optPrio(sqlFields), whereAndInto),
     ),
   );

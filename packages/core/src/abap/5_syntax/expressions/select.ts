@@ -258,7 +258,8 @@ export class Select {
     }
 
     const keys = source.listKeys(input.scope.getRegistry());
-    const client = source.getClientField(input.scope.getRegistry());
+    // no finding for the first key field if its type is not known, it can be the client
+    const client = source.getPossibleClientField(input.scope.getRegistry());
     const missing = keys.filter(k => k !== client && selected.has(k.toUpperCase()) === false);
     if (missing.length > 0) {
       const message = `FOR ALL ENTRIES with ORDER BY PRIMARY KEY: the field list must contain the primary key, missing ${missing.join(", ").toLowerCase()}`;

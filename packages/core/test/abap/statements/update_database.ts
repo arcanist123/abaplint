@@ -1,3 +1,8 @@
+import {expect} from "chai";
+import {Registry} from "../../../src/registry";
+import {MemoryFile} from "../../../src/files/memory_file";
+import {ABAPObject} from "../../../src/objects/_abap_object";
+import {ExpressionNode, StatementNode, TokenNode} from "../../../src/abap/nodes";
 import {statementType, statementExpectFail, statementVersionFail, statementVersionOk} from "../_utils";
 import * as Statements from "../../../src/abap/2_statements/statements";
 import {Release, LanguageVersion} from "../../../src/version";
@@ -171,6 +176,90 @@ statementVersionFail([
   "(dyn), (dyn) = 1",
   "(dyn) + 1",
 ].map(set => ({abap: "UPDATE ztab SET " + set + ".", rel: Release.v816})), "UPDATE SET, not possible with dynamic parts");
+
+statementVersionOk([
+  "n = n -i",
+  "n = n -s-n",
+  "n = n -s-t-n",
+  "n = n -me->n",
+  "n = n -o->n",
+  "n = n -r->*",
+  "n = n -r->*-n",
+  "n = n -r->n",
+  "n = n -lcl=>n",
+  "n = n -<f>",
+  "n = n -<f>-n",
+  "n = n -sy-index",
+  "n = n -c(3)",
+  "n = n -c+1(3)",
+  "n = n -'5'",
+  "n = n -`5`",
+  "n = n -text-001",
+  "n = n -INT4`5`",
+  "n = n -ztab~m",
+  "ztab~n = ztab~n -i",
+  "n = n -i WHERE c = 'a'",
+  "n = n -i m = 1",
+  "n = n -i m = m -i",
+  "n = n -i, m = 1",
+  "n = 1, m = m -i",
+  "n = n -i (dyn)",
+  "(dyn) n = n -i",
+  "n = n -i, (dyn)",
+  "n = n -abs( @i )",
+  "n = n -abs( 1 ), m = m -i",
+  "n = n - -5",
+  "n = -5",
+].map(set => ({abap: "UPDATE ztab SET " + set + ".", rel: Release.v816})), "UPDATE SET, a minus without a blank behind it", Statements.UpdateDatabase);
+
+statementVersionOk([
+  {abap: "UPDATE ztab SET n = n -i.", rel: Release.v702},
+  {abap: "UPDATE (tab) SET n = n -i WHERE (cond).", rel: Release.v816},
+], "UPDATE SET, a minus without a blank behind it, additions", Statements.UpdateDatabase);
+
+statementVersionFail([
+  "n = n -5",
+  "n = n -@i",
+  "n = n -@( i )",
+  "n = n -(i)",
+  "n = n -( i )",
+  "n = n +i",
+  "n = n +5",
+  "n = n- i",
+  "n = n+ i",
+  "n = -i",
+  "n = - i",
+  "n = - 5",
+  "n = -@i",
+  "n = -i m = 1",
+  "n = 5 -i",
+  "n = 5 -5",
+  "n = n -i - 1",
+  "n = n -i -i",
+  "n = n -i- 1",
+  "n = n -i + 1",
+  "n = n - i -i",
+  "n = n -i - abs( 1 )",
+  "n = n -lcl=>m( )",
+  "n = n -(dyn)",
+].map(set => ({abap: "UPDATE ztab SET " + set + ".", rel: Release.v816})), "UPDATE SET, not possible with a minus");
+
+describe("UPDATE SET, tree", () => {
+  const tree = (abap: string) => {
+    const file = new Registry().addFile(new MemoryFile("zfoo.prog.abap", abap)).parse().getFirstObject() as ABAPObject;
+    const dump = (n: ExpressionNode | StatementNode | TokenNode): any =>
+      n instanceof TokenNode ? n.getFirstToken().getStr() : [n.get().constructor.name, ...n.getChildren().map(dump)];
+    return dump(file.getABAPFiles()[0].getStatements()[0]);
+  };
+
+  for (const operand of ["i", "s-n", "me->n", "r->*", "<f>", "'5'", "ztab~m", "abs( n )"]) {
+    it("the same with and without a blank behind the minus, " + operand, () => {
+      const blank = tree("UPDATE ztab SET n = n - " + operand + ".");
+      expect(blank[0]).to.equal("UpdateDatabase");
+      expect(tree("UPDATE ztab SET n = n -" + operand + ".")).to.deep.equal(blank);
+    });
+  }
+});
 
 statementVersionOk([
   {abap: `UPDATE zalpha FROM TABLE @utab MAPPING FROM ENTITY.`, rel: Release.v816},

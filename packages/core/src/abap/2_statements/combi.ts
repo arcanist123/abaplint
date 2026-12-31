@@ -1368,3 +1368,34 @@ class StopBeforeTok implements IStatementRunnable {
 export function stopBeforeTok(...types: TokenClass[]): IStatementRunnable {
   return new StopBeforeTok(types);
 }
+
+class StopBeforeRegex implements IStatementRunnable {
+  private readonly regexp: RegExp;
+  public constructor(r: RegExp) { this.regexp = r; }
+  public listKeywords(): string[] { return []; }
+  public getUsing(): string[] { return []; }
+  public run(r: Result[]): Result[] {
+    // only copy when something is filtered out
+    let result: Result[] | undefined = undefined;
+    for (let i = 0; i < r.length; i++) {
+      const input = r[i];
+      const next = input.peek();
+      if (next !== undefined && this.regexp.test(next.getStr())) {
+        if (result === undefined) {
+          result = r.slice(0, i);
+        }
+        continue;
+      }
+      result?.push(input);
+    }
+    return result ?? r;
+  }
+  public railroad() { return "Railroad.Terminal(" + JSON.stringify("stopBefore(" + this.regexp.source + ")") + ")"; }
+  public toStr() { return "stopBefore(" + this.regexp.toString() + ")"; }
+  public first() { return [""]; }
+}
+
+/** like stopBefore1, by a regular expression for the next token */
+export function stopBeforeRegex(r: RegExp): IStatementRunnable {
+  return new StopBeforeRegex(r);
+}

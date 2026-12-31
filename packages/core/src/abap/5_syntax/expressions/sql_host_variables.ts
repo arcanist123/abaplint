@@ -23,7 +23,7 @@ export class SQLHostVariables {
         // skip
       } else if (type instanceof Expressions.Dynamic) {
         Dynamic.runSyntax(child, input);
-      } else if (host && type instanceof Expressions.SimpleFieldChain2) {
+      } else if (host && (type instanceof Expressions.SimpleFieldChain2 || type instanceof Expressions.SQLHostChain)) {
         FieldChain.runSyntax(child, input, ReferenceType.DataReadReference);
       } else if (host) {
         Source.runSyntax(child, input);

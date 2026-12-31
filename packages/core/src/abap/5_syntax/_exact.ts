@@ -15,7 +15,6 @@ import {hasGenericLengthFieldSymbol} from "./_typing_check";
 import {constantNumber} from "./_constant_operand";
 import {FieldLength} from "./expressions/field_length";
 import {FieldOffset} from "./expressions/field_offset";
-import {Target} from "./expressions/target";
 import {characterLikeLength, columns} from "./_character_start";
 import {TypeUtils} from "./_type_utils";
 
@@ -262,16 +261,16 @@ function genericIfLengthUnknown(type: AbstractType, operand: ExpressionNode, inp
 
 /** the type of the part of the target that is written: the substring, or a generic type if its length is not known statically */
 function typeOfTarget(target: ExpressionNode, targetType: AbstractType, input: SyntaxInput): AbstractType {
-  const type = typeOfStructureSubstring(target, Target.substringType(target) ?? targetType, input);
+  const type = typeOfStructureSubstring(target, targetType, input);
   return genericIfLengthUnknown(type, target, input);
 }
 
 /** the target of "EXACT #( )" and the type it gives, see setTargetOfExact */
 const targetsOfExact = new WeakMap<ExpressionNode | StatementNode, {node: ExpressionNode, type: AbstractType}>();
 
-/** "x4(2) = source." or "<c> = source.", the target passes the type of the whole field, or of the field symbol's
- * typing, to the source. "EXACT #( )" is checked against the substring, "x LENGTH 2", or against a generic type if the
- * length is not known statically. Call before the source is checked */
+/** "x4(2) = source." or "<c> = source.", the target passes the type of the substring, or of the field symbol's
+ * typing, to the source. "EXACT #( )" is checked against a generic type instead if the length is not known statically.
+ * Call before the source is checked */
 export function setTargetOfExact(source: ExpressionNode | undefined, target: ExpressionNode | undefined,
                                  targetType: AbstractType | undefined, input: SyntaxInput): void {
   if (source === undefined || target === undefined || targetType === undefined) {

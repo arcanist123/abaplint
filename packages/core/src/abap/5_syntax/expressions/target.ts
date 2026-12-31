@@ -4,7 +4,7 @@ import {AbstractType} from "../../types/basic/_abstract_type";
 import {UnknownType} from "../../types/basic/unknown_type";
 import {INode} from "../../nodes/_inode";
 import {Dash, InstanceArrow, ParenLeft} from "../../1_lexer/tokens";
-import {StructureType, ObjectReferenceType, VoidType, DataReference, TableType, XStringType, StringType, GenericObjectReferenceType, CharacterType} from "../../types/basic";
+import {StructureType, ObjectReferenceType, VoidType, DataReference, TableType, XStringType, StringType, GenericObjectReferenceType} from "../../types/basic";
 import {ComponentName} from "./component_name";
 import {AttributeName} from "./attribute_name";
 import {ReferenceType} from "../_reference";
@@ -29,21 +29,18 @@ import {LanguageVersion, Release, releaseAtLeast} from "../../../version";
 export type AllowReadOnly = "none" | "variables" | "all";
 
 export class Target {
-  private static readonly substrings = new WeakMap<ExpressionNode, {field: AbstractType, substring: AbstractType}>();
-
-  /** the type of the substring the target with an offset or length, "x4(2)", stands for, as found by runSyntax, which
-   * returns the type of the whole field */
-  public static substringType(node: ExpressionNode): AbstractType | undefined {
-    return this.substrings.get(node)?.substring;
-  }
+  private static readonly fieldsOfSubstrings = new WeakMap<ExpressionNode, AbstractType>();
 
   /** the type of the whole field the offset or length of the target belongs to, as found by runSyntax, undefined for a
-   * target without an offset or length. For a structure runSyntax can return the type of the substring instead */
+   * target without an offset or length */
   public static fieldOfSubstring(node: ExpressionNode): AbstractType | undefined {
-    return this.substrings.get(node)?.field;
+    return this.fieldsOfSubstrings.get(node);
   }
 
   /**
+   * Returns the type of what is written: for a target with an offset or length, "x4(2)", the type of the substring,
+   * see fieldOfSubstring for the type of the whole field.
+   *
    * allowReadOnly: the target is passed to a parameter that is not checked statically, CALL FUNCTION IMPORTING/TABLES
    * and PERFORM CHANGING, writing to a read-only actual parameter is a runtime error only if the callee changes it,
    * attributes and constants behind "->" or "=>" are accepted by TABLES only
@@ -216,10 +213,9 @@ export class Target {
 
 /////////////////////////////////
 
-  // checks the offset and length of the target, "context" is the type of the whole field
+  // checks the offset and length of the target and gives the type of the substring, "context" is the type of the whole field
   private static runOffsetLength(node: ExpressionNode, context: AbstractType | undefined, input: SyntaxInput): AbstractType | undefined {
     const children = node.getChildren();
-    // the substring is checked, but the type of the whole field is returned
     let substring = context;
     const parts = [node.findDirectExpression(Expressions.FieldOffset), node.findDirectExpression(Expressions.FieldLength)]
       .filter(p => p !== undefined);
@@ -232,16 +228,9 @@ export class Target {
       substring = offsetLengthType(substring, part, children, input);
     }
     if (parts.length > 0 && context !== undefined && substring !== undefined) {
-      this.substrings.set(node, {field: context, substring});
+      this.fieldsOfSubstrings.set(node, context);
     }
-    if (substring instanceof VoidType && !(context instanceof VoidType)) {
-      return substring;
-    } else if (context instanceof StructureType && substring instanceof CharacterType) {
-      // a substring of the character-like initial part of a structure is a character field
-      return substring;
-    }
-
-    return context;
+    return substring;
   }
 
   // constants, importing parameters passed by reference and FINAL( ) variables cannot be changed,

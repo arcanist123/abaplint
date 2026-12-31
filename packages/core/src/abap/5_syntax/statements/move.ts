@@ -15,16 +15,18 @@ import {declaredType} from "../_calculation_result";
 import {checkBitCalculationAssignment} from "../_bit_arithmetic";
 import {prepareExactStatement, setTargetOfExact} from "../_exact";
 import {inlineAsSubstring} from "../_inline_substring";
+import {isAssignedAtRuntime} from "../_substring_parameter";
 
 export class Move implements StatementSyntax {
   public runSyntax(node: StatementNode, input: SyntaxInput): void {
-    const targets = node.findDirectExpressions(Expressions.Target);
+    let targets = node.findDirectExpressions(Expressions.Target);
     const firstTarget = targets[0];
 
     let inline = firstTarget?.findDirectExpression(Expressions.InlineData);
     if (inline && inlineAsSubstring(inline, input)) {
       // "data(len) = ..." with data objects "data" and "len" is a substring, checked as a target below
       inline = undefined;
+      targets = targets.map(t => Move.asSubstring(t, input));
     }
 
     // "a = b = source" assigns the source to "b", and then "b" to "a"
@@ -101,15 +103,24 @@ export class Move implements StatementSyntax {
       return;
     }
 
+    let comparedAtRuntime = false;
     if (Move.isObjectCast(node, sourceType, targetType) === false
         && new TypeUtils(input.scope).isAssignableNew(sourceType, targetType, source) === false) {
-      const message = "Incompatible types";
-      input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
-      return;
+      // a calculation, "+=" or "&&=", is no plain assignment
+      comparedAtRuntime = inline === undefined && source !== undefined && lastTarget !== undefined
+        && Move.isCalculationAssignment(node) === false
+        && node.findDirectTokenByText("&&=") === undefined
+        && isAssignedAtRuntime(source, sourceType, lastTarget, input);
+      if (comparedAtRuntime === false) {
+        const message = "Incompatible types";
+        input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
+        return;
+      }
     }
 
     // a data reference takes only a reference to its static type, without a down cast
     if (inline === undefined
+        && comparedAtRuntime === false
         && targets.length === 1
         && node.findDirectTokenByText("=") !== undefined
         && checkDataReferenceTyping(lastTarget, sourceType, targetType, input)) {
@@ -117,12 +128,19 @@ export class Move implements StatementSyntax {
     }
 
     for (let i = targetTypes.length - 1; i > 0; i--) {
-      if (new TypeUtils(input.scope).isAssignableNew(targetTypes[i], targetTypes[i - 1], undefined) === false) {
+      if (new TypeUtils(input.scope).isAssignableNew(targetTypes[i], targetTypes[i - 1], undefined) === false
+          && isAssignedAtRuntime(targets[i], targetTypes[i], targets[i - 1], input) === false) {
         const message = "Incompatible types";
         input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
         return;
       }
     }
+  }
+
+  /** the target "data(len)", see inlineAsSubstring, other targets are returned as they are */
+  private static asSubstring(target: ExpressionNode, input: SyntaxInput): ExpressionNode {
+    const inline = target.findDirectExpression(Expressions.InlineData);
+    return (inline ? inlineAsSubstring(inline, input) : undefined) ?? target;
   }
 
   /** "target ?= source" and "MOVE source ?TO target" with object references, whether the object fits is checked at runtime */

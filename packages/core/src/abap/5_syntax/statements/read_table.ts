@@ -16,6 +16,7 @@ import {InlineFS} from "../expressions/inline_fs";
 import {TypeUtils} from "../_type_utils";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {checkDataReferenceTyping, checkFieldSymbolTyping} from "../_typing_check";
+import {fitsStructureAtRuntime} from "../_substring_parameter";
 import {BuiltIn} from "../_builtin";
 import {BuiltInCall} from "../_builtin_call";
 import {Release, releaseAtLeast} from "../../../version";
@@ -163,7 +164,8 @@ export class ReadTable implements StatementSyntax {
         }
       } else if (t) {
         const targetType = Target.runSyntax(t, input);
-        if (new TypeUtils(input.scope).isAssignable(rowType, targetType) === false) {
+        if (new TypeUtils(input.scope).isAssignable(rowType, targetType) === false
+            && fitsStructureAtRuntime(t, rowType, input) === false) {
           const message = "Incompatible types";
           input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
           return;

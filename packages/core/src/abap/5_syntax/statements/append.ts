@@ -13,6 +13,7 @@ import {referenceInto, referenceIntoTarget} from "../_reference_into";
 import {TypeUtils} from "../_type_utils";
 import {CheckSyntaxKey, SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {checkFieldSymbolTyping} from "../_typing_check";
+import {fitsStructureAtRuntime} from "../_substring_parameter";
 
 // todo: issue error for short APPEND if the source is without header line
 export class Append implements StatementSyntax {
@@ -130,7 +131,8 @@ export class Append implements StatementSyntax {
           return;
         }
       } else {
-        if (new TypeUtils(input.scope).isAssignable(sourceType, rowType) === false) {
+        if (new TypeUtils(input.scope).isAssignable(sourceType, rowType) === false
+            && fitsStructureAtRuntime(source, rowType, input) === false) {
           const message = "Incompatible types";
           input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
           return;

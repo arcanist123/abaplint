@@ -11,6 +11,7 @@ import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {checkFieldSymbolTyping, hasGenericLengthFieldSymbol} from "../_typing_check";
 import {LanguageVersion, Release, releaseAtLeast} from "../../../version";
 import {allowLooseSubstring} from "../expressions/_substring";
+import {assignRange} from "../_assign_range";
 import {hasGenericLength} from "../_substring_parameter";
 import {TableExpression} from "../expressions/table_expression";
 
@@ -37,6 +38,9 @@ export class Assign implements StatementSyntax {
     const sources: ExpressionNode[] = assignSource?.findDirectExpressionsMulti([Expressions.Source, Expressions.SimpleSource3]) || [];
     const theSource = sources[sources.length - 1];
 
+    const range = Assign.findRange(node);
+    const rangeType = range ? Source.runSyntax(range, input) : undefined;
+
     let sourceType: AbstractType | undefined;
     const firstAssign = assignSource?.getChildren()[0];
     const secondAssign = assignSource?.getChildren()[1];
@@ -54,7 +58,9 @@ export class Assign implements StatementSyntax {
       if (isComponent === false && Assign.checkMemoryArea(theSource, input)) {
         return;
       }
-      const sourceInput = theSource && isComponent === false ? allowLooseSubstring(input, theSource) : input;
+      const sourceInput = theSource && isComponent === false
+        ? allowLooseSubstring(input, theSource, range ? assignRange(theSource, range, rangeType, input) : undefined)
+        : input;
       sourceType = Source.runSyntax(theSource, sourceInput, undefined, false, isComponent === false);
       if (secondAssign?.concatTokens() === "->"
           && thirdAssign?.get() instanceof Expressions.Dynamic
@@ -107,12 +113,19 @@ export class Assign implements StatementSyntax {
     }
 
     for (const s of node.findAllExpressions(Expressions.Source)) {
-      if (s === theSource) {
+      if (s === theSource || s === range) {
         continue;
       }
       Source.runSyntax(s, input);
     }
 
+  }
+
+  private static findRange(node: StatementNode): ExpressionNode | undefined {
+    const children = node.getChildren();
+    const keyword = children.findIndex(c => c instanceof TokenNode && c.concatTokens().toUpperCase() === "RANGE");
+    const range = keyword < 0 ? undefined : children[keyword + 1];
+    return range instanceof ExpressionNode ? range : undefined;
   }
 
   /** "ASSIGN dobj TO <fs> [ELSE UNASSIGN].", without CASTING, TYPE, RANGE or INCREMENT, and with a static data object,

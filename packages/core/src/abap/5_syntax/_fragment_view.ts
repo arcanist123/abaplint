@@ -1,6 +1,6 @@
 import {CharacterType, DateType, DecFloat16Type, DecFloat34Type, FloatingPointType, FloatType, HexType, Integer8Type, IntegerType, NumericType, PackedType, StructureType, TimeType, UTCLongType} from "../types/basic";
 import {AbstractType} from "../types/basic/_abstract_type";
-import {alignment, layoutColumns} from "./_character_start";
+import {alignment, columns, layoutColumns} from "./_character_start";
 import {numericByteLength} from "./expressions/_substring";
 
 /** A fragment of the Unicode fragment view, offset and length in bytes, a character takes two bytes */
@@ -83,6 +83,44 @@ function startsWith(view: IFragment[], prefix: IFragment[], lastMayBeLonger: boo
     }
   }
   return true;
+}
+
+/** The number of bytes from the start of a component to the end of the structure, with the alignment gaps, "names" is
+ * the path to the component, empty for the whole of the data object. Returns undefined if the component or the layout is
+ * not known, eg. for a deep structure */
+export function bytesFromComponent(type: AbstractType, names: readonly string[]): number | undefined {
+  if (!(type instanceof StructureType)) {
+    return names.length === 0 ? elementary(type)?.bytes : undefined;
+  }
+  const fields: IFragment[] = [];
+  const end = layout(type, 0, fields);
+  const index = fieldIndex(type, names);
+  if (end === undefined || index === undefined) {
+    return undefined;
+  }
+  return align(end, alignment(type)) - fields[index].offset;
+}
+
+// the number of elementary fields in front of the component
+function fieldIndex(type: AbstractType, names: readonly string[]): number | undefined {
+  if (names.length === 0) {
+    return 0;
+  } else if (!(type instanceof StructureType)) {
+    return undefined;
+  }
+  let index = 0;
+  for (const column of columns(type)) {
+    if (column.name.toUpperCase() === names[0].toUpperCase()) {
+      const inner = fieldIndex(column.type, names.slice(1));
+      return inner === undefined ? undefined : index + inner;
+    }
+    index += countFields(column.type);
+  }
+  return undefined;
+}
+
+function countFields(type: AbstractType): number {
+  return type instanceof StructureType ? columns(type).reduce((sum, c) => sum + countFields(c.type), 0) : 1;
 }
 
 // appends the fields of the structure, returns the offset after it, or undefined if the layout is not known

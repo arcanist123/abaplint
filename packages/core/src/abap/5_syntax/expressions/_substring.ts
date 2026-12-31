@@ -9,7 +9,7 @@ import {AbstractType} from "../../types/basic/_abstract_type";
 import {IdentifierMeta} from "../../types/_typed_identifier";
 import {characterStartSubstring} from "../_character_start";
 import {findConstant} from "../_constant_operand";
-import {CheckSyntaxKey, SyntaxInput, syntaxIssue} from "../_syntax_input";
+import {CheckSyntaxKey, SubstringRange, SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {FieldOffset} from "./field_offset";
 import {FieldLength} from "./field_length";
 
@@ -25,12 +25,53 @@ export function offsetLengthType(context: AbstractType | undefined, node: Expres
     const offset = FieldOffset.runSyntax(node, input);
     return keepsTypeOfFieldSymbol(context, whole, chain, index, input)
       ? context
-      : substringType(context, offset, undefined, node, chain, input);
+      : rangeSubstring(context, whole, offset, undefined, node, chain, input)
+        ?? substringType(context, offset, undefined, node, chain, input);
   }
   const length = FieldLength.runSyntax(node, input);
   return length !== 0 && keepsTypeOfFieldSymbol(context, whole, chain, index, input)
     ? context
-    : substringType(context, undefined, length, node, chain, input);
+    : rangeSubstring(context, whole, undefined, length, node, chain, input)
+      ?? substringType(context, undefined, length, node, chain, input);
+}
+
+// The offset or length of the source of ASSIGN with RANGE, the substring can leave the field, but not the data object behind
+// RANGE. Only numbers are compared with its limits, a variable or a constant is left to the runtime. The type is void outside
+// of the field. Returns undefined if the usual checks apply: without RANGE, for structures, numbers and utclong, for an offset
+// without a length, and for the length "*" behind an offset, it is the rest of the field
+function rangeSubstring(context: AbstractType | undefined, whole: AbstractType | undefined, offset: number | undefined,
+                        length: number | undefined, node: ExpressionNode, chain: readonly INode[],
+                        input: SyntaxInput): AbstractType | undefined {
+  const range = input.substringRange;
+  const lengthNode = chain.find(c => c.get() instanceof Expressions.FieldLength);
+  if (range === undefined || isLoose(node, input) === false || whole instanceof StructureType
+      || lengthNode === undefined || isFullLength(lengthNode)
+      || !(context instanceof CharacterType || context instanceof NumericType || context instanceof DateType
+        || context instanceof TimeType || context instanceof HexType)) {
+    return undefined;
+  }
+  if (node === lengthNode && leavesRange(range, context, chain)) {
+    const message = "The offset and length are outside of the data object behind RANGE";
+    input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
+    return VoidType.get(CheckSyntaxKey);
+  }
+  const outside: SyntaxInput = {...input, issues: []};
+  const type = substringType(context, offset, length, node, chain, outside);
+  if (outside.issues.length === 0) {
+    return type;
+  }
+  // the length behind the offset is still to be checked, it needs the type of the field
+  return node === lengthNode ? VoidType.get(CheckSyntaxKey) : context;
+}
+
+function leavesRange(range: SubstringRange, context: AbstractType, chain: readonly INode[]): boolean {
+  // the number in "+4" and "(1)", undefined for a name
+  const [offset, length] = [/^\+(\d+)$/, /^\((\d+)\)$/].map(pattern => {
+    const found = chain.map(c => c instanceof ExpressionNode ? c.concatTokens().match(pattern) : null).find(m => m !== null);
+    return found ? parseInt(found[1], 10) : undefined;
+  });
+  const size = context instanceof HexType ? 1 : 2;
+  return range.bytes !== undefined && length !== undefined && ((offset ?? 0) + length) * size > range.bytes;
 }
 
 // The type of a substring with a static offset or length, used for reading and writing positions.
@@ -123,11 +164,12 @@ export function substringType(
 
 // The source of ASSIGN and the target of WRITE TO can have a substring length of 0, and an offset or length outside
 // of the field behind a field symbol, for ASSIGN also behind a component of it, "<fs>-comp(5)".
+// With RANGE behind ASSIGN, "range" has the limits to use instead of the ones of the field.
 // Returns the input to check such an operand with, an operand nested in it, eg. a method argument, is checked as usual
-export function allowLooseSubstring(input: SyntaxInput, operand: ExpressionNode): SyntaxInput {
+export function allowLooseSubstring(input: SyntaxInput, operand: ExpressionNode, range?: SubstringRange): SyntaxInput {
   const chain = operand.get() instanceof Expressions.Target ? operand
     : operand.findDirectExpression(Expressions.FieldChain) || operand.findDirectExpression(Expressions.AttributeChain);
-  return {...input, looseSubstring: chain};
+  return {...input, looseSubstring: chain, substringRange: range};
 }
 
 function isLoose(offsetOrLength: INode, input: SyntaxInput): boolean {

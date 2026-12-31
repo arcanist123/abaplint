@@ -27,6 +27,9 @@ const sameTypeAsFirstArgument = new Set(["UPPER", "LOWER", "LTRIM", "RTRIM", "IN
 // the result has the type of the argument
 const sameTypeAggregations = new Set(["MAX", "MIN", "SUM", "MEDIAN", "VAR", "STDDEV", "FIRST_VALUE", "LAST_VALUE"]);
 
+// typed literals that can be empty
+const canBeEmpty = new Set(["CHAR", "CLNT", "CUKY", "LANG", "RAWSTRING", "SSTRING", "STRING", "UNIT", "UTCLONG"]);
+
 /** functions and aggregations with a result of the same type for all arguments */
 const fixedTypes: {names: string[], type: () => AbstractType}[] = [
   {names: ["LENGTH", "INSTR", "LOCATE", "DATS_IS_VALID", "TIMS_IS_VALID", "TSTMP_IS_VALID", "IS_VALID",
@@ -244,24 +247,34 @@ export class SQLExpressionType {
     return StringType.get();
   }
 
+  /** the text of a literal, 'abc' or CHAR`abc` */
+  private static literalText(node: ExpressionNode): string | undefined {
+    const literal = node.getLastToken().getStr();
+    if (node.get() instanceof Expressions.SQLTypedLiteral) {
+      return literal.slice(1, -1).replace(/``/g, "`");
+    }
+    return node.get() instanceof Expressions.Constant && node.concatTokens().startsWith("'")
+      ? node.concatTokens().slice(1, -1).replace(/''/g, "'") : undefined;
+  }
+
   /** CHAR`abc`, the length is the one of the text */
   private typedLiteralType(node: ExpressionNode): AbstractType | undefined {
     const name = node.getFirstToken().getStr().toUpperCase();
     const literal = node.getLastToken().getStr();
-    const length = literal.substring(1, literal.length - 1).replace(/``/g, "`").length;
+    const length = SQLExpressionType.literalText(node)?.length ?? 0;
     if (["DEC", "CURR", "QUAN"].includes(name)) {
       const [, integers, decimals = ""] = literal.match(/^`-?0*(\d*)(?:\.(\d+))?`$/) ?? [];
       if (integers === undefined) {
         return undefined;
       }
       return SQLExpressionType.packedType(Math.max(integers.length, decimals ? 0 : 1), decimals.length);
-    } else if (length === 0) {
+    } else if (length === 0 && canBeEmpty.has(name) === false) {
       return undefined;
     }
     if (name === "UNIT") {
       return this.unitType(Math.max(2, length));
     }
-    return this.dictionaryType(name, name === "RAW" ? Math.ceil(length / 2) : length);
+    return this.dictionaryType(name, name === "RAW" ? Math.ceil(length / 2) : Math.max(1, length));
   }
 
   /** the dictionary type UNIT has 2 or 3 characters */
@@ -509,10 +522,11 @@ export class SQLExpressionType {
     return new PackedType(Math.floor(length / 2) + 1, decimals, {digits: length});
   }
 
-  /** the value of a number without a sign */
+  /** the value of a number without a sign, 5 or INT4`5` */
   private numberOf(node: ExpressionNode | undefined): number | undefined {
     const str = node?.concatTokens() ?? "";
-    return /^\d+$/.test(str) ? parseInt(str, 10) : undefined;
+    const digits = str.match(/^(?:(\d+)|INT[1248]`(\d+)`)$/i);
+    return digits ? parseInt(digits[1] ?? digits[2], 10) : undefined;
   }
 
   private functionType(node: ExpressionNode): AbstractType | undefined {
@@ -618,9 +632,9 @@ export class SQLExpressionType {
     const types = inputs.map(i => this.infer([i]));
     const [text, old, replacement] = args.map(({operands, operators}, i) => {
       const node = operands[0]?.node;
-      const literal = operators.length === 0 && node?.get() instanceof Expressions.Constant ? node.concatTokens() : undefined;
+      const literal = operators.length === 0 && node ? SQLExpressionType.literalText(node) : undefined;
       // trailing blanks of a literal do not count
-      return literal?.startsWith("'") ? literal.slice(1, -1).replace(/''/g, "'").trimEnd().length
+      return literal !== undefined ? literal.trimEnd().length
         : i === 1 && types[i] !== undefined ? 1 : SQLExpressionType.textLength(types[i]);
     });
     if (types.every(t => t instanceof StringType || SQLExpressionType.textLength(t) !== undefined)
@@ -645,7 +659,7 @@ export class SQLExpressionType {
       return undefined;
     }
 
-    const lengths = node.findDirectExpressions(Expressions.Integer);
+    const lengths = node.findDirectExpressionsMulti([Expressions.Integer, Expressions.SQLTypedLiteral]);
     if (lengths.length === 0) {
       return this.castTypeWithoutLength(name, this.infer(children.slice(2, as)));
     }

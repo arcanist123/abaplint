@@ -6,6 +6,7 @@ import {DashW, ParenLeftW, WAt, WDash, WDashW, WParenLeftW, WParenRightW} from "
 import {SQLSetOpGroup} from "./sql_set_op_group";
 import {buildSelectCore} from "./_select_core";
 import {SQLLikeRegexpr} from "./sql_like_regexpr";
+import {SQLTypedLiteral} from "./sql_typed_literal";
 
 export class SQLCompare extends Expression {
   public getRunnable(): IStatementRunnable {
@@ -28,14 +29,15 @@ export class SQLCompare extends Expression {
 
     // a dash without whitespace on either side is a component selector, eg. "host-comp"
     const minus = altPrio(tok(WDashW), tok(WDash), tok(DashW));
-    const arithmetic = seq(altPrio("+", minus, "*", "/"), altPrio(SQLFieldName, Integer));
-    const arith = ver(Release.v750, plusPrio(arithmetic), {also: AlsoIn.OpenABAP});
+    const operator = altPrio("+", minus, "*", "/");
+    const arith = ver(Release.v750, plusPrio(seq(operator, altPrio(SQLFieldName, Integer))), {also: AlsoIn.OpenABAP});
     // the left hand side can also concatenate with &&, the right hand side can not
-    const concat = seq("&&", altPrio(SQLFieldName, Integer, ConstantString, at));
+    const arithmetic = seq(operator, altPrio(SQLTypedLiteral, SQLFieldName, Integer));
+    const concat = seq("&&", altPrio(SQLTypedLiteral, SQLFieldName, Integer, ConstantString, at));
     const arithLeft = ver(Release.v750, plusPrio(altPrio(arithmetic, concat)), {also: AlsoIn.OpenABAP});
 
     const lhs = altPrio(SQLCase, SQLAggregation, SQLFunction, seq(ConstantString, optPrio(arithLeft)),
-                        seq(altPrio(SQLPathForColumn, SQLAliasField, SQLFieldName, Integer), optPrio(arithLeft)),
+                        seq(altPrio(SQLTypedLiteral, SQLPathForColumn, SQLAliasField, SQLFieldName, Integer), optPrio(arithLeft)),
                         seq(at, optPrio(arithLeft)));
     // SQL expressions on the right side of a WHERE comparison, from 7.55, "param EQ ( CASE ... END )"
     const parenCase = ver(Release.v755, seq(tok(WParenLeftW), SQLCase, tok(WParenRightW)), {also: AlsoIn.OpenABAP});

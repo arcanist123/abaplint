@@ -10,6 +10,7 @@ import {Source} from "./source";
 import {SQLAggregation} from "./sql_aggregation";
 import {SQLFunction} from "./sql_function";
 import {SQLCase} from "./sql_case";
+import {SQLTypedLiteral} from "./sql_typed_literal";
 
 export class SQLFunctionInput extends Expression {
   public getRunnable(): IStatementRunnable {
@@ -17,7 +18,7 @@ export class SQLFunctionInput extends Expression {
     const at = ver(Release.v740sp05, seq(tok(WAt), altPrio(SimpleSource3, hostParen)), {also: AlsoIn.OpenABAP});
     const parenInput = seq("(", SQLFunctionInput, ")");
 
-    const column = altPrio(parenInput, SQLCase, SQLFunction, SQLAggregation, SQLFieldName, SQLAliasField, Constant);
+    const column = altPrio(parenInput, SQLCase, SQLFunction, SQLAggregation, SQLTypedLiteral, SQLFieldName, SQLAliasField, Constant);
     const param = altPrio(column, at);
 
     const operator = altPrio("+", "-", "*", "/", "&&");

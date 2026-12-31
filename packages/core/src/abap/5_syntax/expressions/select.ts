@@ -9,6 +9,7 @@ import {SQLForAllEntries} from "./sql_for_all_entries";
 import {ScopeType} from "../_scope_type";
 import {SQLSource} from "./sql_source";
 import {SQLCompare} from "./sql_compare";
+import {SQLCompareList} from "./sql_compare_list";
 import {DatabaseTableSource} from "./database_table";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {SQLOrderBy} from "./sql_order_by";
@@ -140,8 +141,12 @@ export class Select {
       }
     }
 
-    for (const s of node.findAllExpressions(Expressions.SQLCompare)) {
-      SQLCompare.runSyntax(s, input, dbSources);
+    for (const s of node.findAllExpressionsMulti([Expressions.SQLCompare, Expressions.SQLCompareList])) {
+      if (s.get() instanceof Expressions.SQLCompareList) {
+        SQLCompareList.runSyntax(s, input);
+      } else {
+        SQLCompare.runSyntax(s, input, dbSources);
+      }
     }
 
     // "GROUP BY (name)", "CLIENT SPECIFIED (name)" and "CONNECTION (name)"
@@ -157,7 +162,7 @@ export class Select {
     const others = [Expressions.SQLFieldList, Expressions.SQLFieldListLoop, Expressions.SQLFields,
       Expressions.SQLFieldsLoop, Expressions.SQLSetOp];
     for (const s of node.findDirectExpressionsMulti(others)) {
-      SQLHostVariables.runSyntax(s, input, Expressions.SQLCompare);
+      SQLHostVariables.runSyntax(s, input, Expressions.SQLCompare, Expressions.SQLCompareList);
     }
 
     const orderBy = node.findDirectExpression(Expressions.SQLOrderBy);
@@ -359,6 +364,11 @@ export class Select {
 
     // INTO is after WHERE
     if (into && where && into.getFirstToken().getStart().isAfter(where.getFirstToken().getStart())) {
+      return true;
+    }
+
+    // several operands in front of IN
+    if (node.findFirstExpression(Expressions.SQLCompareList)) {
       return true;
     }
 

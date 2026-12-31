@@ -35,8 +35,11 @@ export class SQLCompare extends Expression {
     const concat = seq("&&", altPrio(SQLFieldName, Integer, ConstantString, at));
     const arithLeft = ver(Release.v750, plusPrio(altPrio(arithmetic, concat)), {also: AlsoIn.OpenABAP});
 
+    // "( f ) IN ( SELECT f ... )"
+    const parenColumn = seq(tok(WParenLeftW), altPrio(SQLPathForColumn, SQLAliasField, SQLFieldName), tok(WParenRightW));
+
     const lhs = altPrio(SQLCase, SQLAggregation, SQLFunction, seq(ConstantString, optPrio(arithLeft)),
-                        seq(altPrio(SQLPathForColumn, SQLAliasField, SQLFieldName, Integer), optPrio(arithLeft)),
+                        seq(altPrio(SQLPathForColumn, SQLAliasField, SQLFieldName, Integer, parenColumn), optPrio(arithLeft)),
                         seq(at, optPrio(arithLeft)));
     // SQL expressions on the right side of a WHERE comparison, from 7.55, "param EQ ( CASE ... END )"
     const parenCase = ver(Release.v755, seq(tok(WParenLeftW), SQLCase, tok(WParenRightW)), {also: AlsoIn.OpenABAP});

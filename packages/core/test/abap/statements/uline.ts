@@ -17,6 +17,8 @@ const tests = [
   "ULINE AT p_offset(131).",
   "ULINE AT column(length).",
   "ULINE AT num->*(5).",
+  "ULINE (**).",
+  "ULINE AT 5(**) NO-GAP.",
   "ULINE AT /ref->*-n(ref->*-n).",
 ];
 

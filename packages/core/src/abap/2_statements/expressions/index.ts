@@ -238,6 +238,7 @@ export * from "./sql_package_size";
 export * from "./sql_order_by";
 export * from "./sql_over";
 export * from "./sql_over";
+export * from "./sql_paren_calculation";
 export * from "./sql_path_cardinality";
 export * from "./sql_path_for_column";
 export * from "./sql_path_for_entity";

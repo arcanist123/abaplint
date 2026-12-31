@@ -53,7 +53,8 @@ export class SQLExpressionType {
     for (const node of nodes) {
       if (node instanceof ExpressionNode) {
         const type = node.get();
-        if (host === false && (type instanceof Expressions.SQLFunctionInput || type instanceof Expressions.SQLSource)) {
+        if (host === false && (type instanceof Expressions.SQLFunctionInput || type instanceof Expressions.SQLSource
+            || type instanceof Expressions.SQLParenCalculation)) {
           const inner = this.split(node.getChildren());
           operands.push(...inner.operands);
           operators.push(...inner.operators);

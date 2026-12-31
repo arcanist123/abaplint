@@ -24,10 +24,10 @@ export function isConstant(identifier: TypedIdentifier, options?: {builtIn: bool
 }
 
 /** The constant a "SimpleFieldChain2" starts with, undefined for a variable.
- * An attribute behind "->" is not resolved here */
+ * An attribute behind "->" is not resolved here, and a dereferenced data reference is a variable */
 export function findConstant(field: ExpressionNode, input: SyntaxInput): TypedIdentifier | undefined {
   const children = field.getChildren();
-  if (children.some(c => c.get() instanceof InstanceArrow)) {
+  if (children.some(c => c.get() instanceof InstanceArrow || c.get() instanceof Expressions.Dereference)) {
     return undefined;
   }
 

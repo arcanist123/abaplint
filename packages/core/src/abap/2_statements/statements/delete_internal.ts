@@ -1,8 +1,9 @@
 import {IStatement} from "./_statement";
 import {seq, alt, opt, optPrio, per, plus, altPrio, ver, verNotLang, AlsoIn} from "../combi";
-import {Target, Source, Dynamic, ComponentCompare, ComponentCond, SimpleName, FieldOffset, FieldLength, SimpleFieldChain2} from "../expressions";
+import {Target, Source, Dynamic, ComponentCompare, ComponentCond, SimpleName, SimpleFieldChain2} from "../expressions";
 import {IStatementRunnable} from "../statement_runnable";
 import {LanguageVersion, Release} from "../../../version";
+import {staticLength, staticOffset} from "../expressions/_static_substring";
 
 export class DeleteInternal implements IStatement {
 
@@ -34,7 +35,7 @@ export class DeleteInternal implements IStatement {
     const other = seq(Target,
                       alt(per(index, using), fromTo, key), opt(where));
 
-    const f = seq(SimpleFieldChain2, optPrio(FieldOffset), optPrio(FieldLength));
+    const f = seq(SimpleFieldChain2, optPrio(staticOffset()), optPrio(staticLength()));
 
     const duplicates = seq("DUPLICATES FROM",
                            Target,

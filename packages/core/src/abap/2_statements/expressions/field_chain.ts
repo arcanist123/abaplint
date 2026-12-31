@@ -3,6 +3,7 @@ import {AttributeName, ClassName, SourceField, SourceFieldSymbol, TableExpressio
 import {AssociationName, InstanceArrow, StaticArrow, Dash, DashW} from "../../1_lexer/tokens";
 import {IStatementRunnable} from "../statement_runnable";
 import {dynAttr, dynComp} from "./_dynamic_access";
+import {staticLength, staticOffset} from "./_static_substring";
 
 export class FieldChain extends Expression {
   public getRunnable(): IStatementRunnable {
@@ -14,7 +15,7 @@ export class FieldChain extends Expression {
       Dereference,
       dynAttr(),
       attr,
-      dynComp(optPrio(FieldOffset), optPrio(FieldLength)),
+      dynComp(optPrio(staticOffset()), optPrio(staticLength())),
       comp,
       tok(AssociationName),
       TableExpression));

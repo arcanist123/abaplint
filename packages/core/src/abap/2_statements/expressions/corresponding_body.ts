@@ -17,7 +17,7 @@ export class CorrespondingBody extends Expression {
     // lookup table, "itab FROM lookup_tab USING [KEY key_name] s1 = t1 s2 = t2 ..."
     const lookup = seq("FROM", Source, "USING",
                        optPrio(seq("KEY", SimpleName)),
-                       plus(seq(keyComponent, "=", ComponentChain)));
+                       plus(seq(keyComponent, "=", new ComponentChain({dereference: false}))));
 
     return seq(
       opt(exactDeep),

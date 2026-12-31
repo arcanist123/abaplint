@@ -2,13 +2,14 @@ import {IStatement} from "./_statement";
 import {LanguageVersion} from "../../../version";
 import {seq, alt, opt, regex, altPrio, verNotLang, plus, tok, stopBefore1} from "../combi";
 import {Dash} from "../../1_lexer/tokens";
-import {SourceFieldSymbol, FieldSub, Dynamic, FieldLength, FieldOffset} from "../expressions";
+import {SourceFieldSymbol, FieldSub, Dynamic} from "../expressions";
 import {IStatementRunnable} from "../statement_runnable";
+import {staticLength, staticOffset} from "../expressions/_static_substring";
 
 export class At implements IStatement {
 
   public getMatcher(): IStatementRunnable {
-    const field = alt(seq(FieldSub, opt(FieldOffset), opt(FieldLength)),
+    const field = alt(seq(FieldSub, opt(staticOffset()), opt(staticLength())),
                       Dynamic,
                       SourceFieldSymbol);
 

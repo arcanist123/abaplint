@@ -29,10 +29,11 @@ export class FieldLength {
     return parseInt(children[children.length - 2].getLastToken().getStr(), 10);
   }
 
-  /** the length "*", the rest of the field */
+  /** the length "*", the rest of the field, not a dereferenced data reference at the end, "(ref->*)" */
   public static isFull(node: ExpressionNode): boolean {
     const children = node.getChildren();
-    return children[children.length - 2]?.getLastToken().getStr() === "*";
+    const length = children[children.length - 2];
+    return length instanceof ExpressionNode === false && length?.getFirstToken().getStr() === "*";
   }
 }
 

@@ -1,8 +1,9 @@
 import {IStatement} from "./_statement";
 import {verNotLang, str, seq, opt, altPrio, per, optPrio} from "../combi";
-import {SimpleSource3, Constant, FieldChain, Dynamic, Field, FieldSub, RadioGroupName, Modif, TypeName, SimpleSource1, SimpleFieldChain2, DatabaseTable, ConstantFieldLength, FieldOffset, FieldLength, UserCommand} from "../expressions";
+import {SimpleSource3, Constant, FieldChain, Dynamic, Field, FieldSub, RadioGroupName, Modif, TypeName, SimpleSource1, SimpleFieldChain2, DatabaseTable, ConstantFieldLength, UserCommand} from "../expressions";
 import {LanguageVersion} from "../../../version";
 import {IStatementRunnable} from "../statement_runnable";
+import {staticLength, staticOffset} from "../expressions/_static_substring";
 
 export class Parameter implements IStatement {
 
@@ -10,7 +11,7 @@ export class Parameter implements IStatement {
     const para = altPrio("PARAMETER", "PARAMETERS");
     const def = seq("DEFAULT", altPrio(Constant, FieldChain));
     const radio = seq("RADIOBUTTON GROUP", RadioGroupName);
-    const typeName = seq("TYPE", altPrio(TypeName, Dynamic), optPrio(FieldOffset), optPrio(FieldLength));
+    const typeName = seq("TYPE", altPrio(TypeName, Dynamic), optPrio(staticOffset()), optPrio(staticLength()));
     // the field chain includes the offset and length
     const like = seq("LIKE", altPrio(FieldChain, Dynamic));
     const type = altPrio(typeName, like);

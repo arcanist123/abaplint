@@ -8,7 +8,7 @@ export class Sort implements IStatement {
   public getMatcher(): IStatementRunnable {
     const order = altPrio("ASCENDING", "DESCENDING");
 
-    const sel = alt(ComponentChain, Dynamic, SourceFieldSymbol);
+    const sel = alt(new ComponentChain({dereference: false}), Dynamic, SourceFieldSymbol);
 
     const text = "AS TEXT";
 

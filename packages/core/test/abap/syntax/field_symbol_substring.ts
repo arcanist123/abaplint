@@ -35,6 +35,14 @@ FIELD-SYMBOLS: <c> TYPE ty_c10, <like> LIKE c10, <line> TYPE LINE OF ty_c10_tab,
 FIELD-SYMBOLS: <n> TYPE ty_n6, <d> TYPE d, <t> TYPE t, <x> TYPE ty_x4, <i> TYPE i, <p> TYPE ty_p5, <f> TYPE ty_f.
 FIELD-SYMBOLS: <str> TYPE string, <xstr> TYPE xstring, <any> TYPE any, <data> TYPE data, <clike> TYPE clike.
 FIELD-SYMBOLS: <cseq> TYPE csequence, <xseq> TYPE xsequence, <simple> TYPE simple, <void> LIKE void, <old>.
+TYPES: BEGIN OF ty_g, c TYPE c LENGTH 4, d TYPE c LENGTH 4, END OF ty_g.
+TYPES ty_tab TYPE STANDARD TABLE OF ty_f WITH EMPTY KEY.
+TYPES: BEGIN OF ty_s, a TYPE c LENGTH 4, i TYPE i, n TYPE ty_n6, d TYPE d, t TYPE t, x TYPE ty_x4, u TYPE utclong, p TYPE ty_p5,
+  z TYPE c LENGTH 12, g TYPE ty_g, ref TYPE REF TO ty_f, ref4 TYPE REF TO ty_c2, tab TYPE ty_tab, void TYPE cl_void=>ty.
+INCLUDE TYPE ty_g AS inc RENAMING WITH SUFFIX _x.
+TYPES END OF ty_s.
+DATA: s TYPE ty_s, stab TYPE STANDARD TABLE OF ty_s WITH EMPTY KEY, head TYPE STANDARD TABLE OF ty_s WITH HEADER LINE, ref TYPE REF TO data.
+FIELD-SYMBOLS: <s> TYPE ty_s, <line_s> LIKE LINE OF stab, <head> LIKE head, <refs> TYPE REF TO ty_s.
 FIELD-SYMBOLS: <gc> TYPE c, <gn> TYPE n, <gx> TYPE x, <lgc> LIKE <gc>, <r> TYPE REF TO ty_c10.
 `;
 
@@ -148,6 +156,70 @@ describe("check_syntax, offset and length behind a field symbol", () => {
     `WRITE 'A' TO <c>(11) LEFT-JUSTIFIED.`,
     `WRITE 'A' TO <c>(0).`,
   ]);
+
+  check("ASSIGN does not check the bounds behind a component of a field symbol", [
+    ...["<s>-a", "<s>-z", "<s>-g-c", "<s>-c_x", "<line_s>-a", "<head>-a"].flatMap(c => [
+      `ASSIGN ${c}(4) TO <any>.`, `ASSIGN ${c}(50) TO <any>.`, `ASSIGN ${c}+40(1) TO <any>.`, `ASSIGN ${c}+3(2) TO <any>.`,
+      `ASSIGN ${c}+40 TO <any>.`, `ASSIGN ${c}(0) TO <any>.`, `ASSIGN ${c}+40(0) TO <any>.`, `ASSIGN ${c}+twelve(twelve) TO <any>.`,
+      `ASSIGN ${c}+off(50) TO <any>.`, `ASSIGN ${c}+40(off) TO <any>.`, `ASSIGN ${c}+2(*) TO <any>.`, `ASSIGN ${c}(*) TO <any>.`,
+      `ASSIGN ${c}+off(*) TO <any>.`]),
+    `ASSIGN <s>-n+6(1) TO <any>.`,
+    `ASSIGN <s>-d(9) TO <any>.`,
+    `ASSIGN <s>-t+6(1) TO <any>.`,
+    `ASSIGN <s>-x+4(1) TO <any>.`,
+    `ASSIGN <s>-i(4) TO <any>.`,
+    `ASSIGN <s>-u(8) TO <any>.`,
+    `ASSIGN <s>-g+4(4) TO <any>.`,
+    `ASSIGN <s>-void+4(1) TO <any>.`,
+    `ASSIGN <s>-a+4(1) TO <any> RANGE s.`,
+    `ASSIGN <s>-a+4(1) TO <any> RANGE <s>.`,
+    `ASSIGN <s>-a+4(1) TO <any> CASTING TYPE c.`,
+    `ASSIGN <gc>+4(*) TO <any>.`,
+  ]);
+  check("ASSIGN, nothing is left for the length *", [
+    `ASSIGN <s>-a+4(*) TO <any>.`,
+    `ASSIGN <s>-a+twelve(*) TO <any>.`,
+    `ASSIGN <s>-d+8(*) TO <any>.`,
+    `ASSIGN <s>-x+4(*) TO <any>.`,
+    `ASSIGN <c>+10(*) TO <any>.`,
+    `ASSIGN <d>+8(*) TO <any>.`,
+  ], BOUNDS);
+  check("ASSIGN, the bounds are checked where the memory area is not the one of a field symbol", [
+    `ASSIGN s-a(5) TO <any>.`,
+    `ASSIGN s-a+4(1) TO <any>.`,
+    `ASSIGN head-a+4(1) TO <any>.`,
+    `ASSIGN <refs>->a+4(1) TO <any>.`,
+    `ASSIGN <s>-ref->a(5) TO <any>.`,
+    `ASSIGN <s>-ref4->*(5) TO <any>.`,
+  ], BOUNDS);
+  check("ASSIGN, a structured component of a field symbol", [
+    `ASSIGN <s>-g+8(1) TO <any>.`,
+    `ASSIGN <s>-g(9) TO <any>.`,
+    `ASSIGN <s>-g+4(5) TO <any>.`,
+    `ASSIGN <s>-inc+8(1) TO <any>.`,
+  ], /outside of the structure|exceeds the remaining length/);
+  check("ASSIGN, a number or time stamp as a component of a field symbol", [
+    `ASSIGN <s>-i+1(1) TO <any>.`,
+    `ASSIGN <s>-p(6) TO <any>.`,
+    `ASSIGN <s>-u+1(1) TO <any>.`,
+  ], /does not permit substrings/);
+  check("ASSIGN, a table expression has no offset or length", [
+    `ASSIGN tab[ 1 ]-a(5) TO <any>.`,
+    `ASSIGN <s>-tab[ 1 ]-a(5) TO <any>.`,
+  ], /./);
+  check("other operands check the bounds behind a component of a field symbol", [
+    `str = <s>-a(5).`,
+    `MOVE <s>-a(5) TO str.`,
+    `WRITE <s>-a+4(1).`,
+    `IF <s>-a(5) = 'A'. ENDIF.`,
+    `lcl=>cseq( <s>-a(5) ).`,
+    `<s>-a+4(1) = 'A'.`,
+    `CLEAR <s>-a+4(1).`,
+    `GET REFERENCE OF <s>-a(5) INTO ref.`,
+    `ref = REF #( <s>-a(5) ).`,
+    `ASSIGN COMPONENT <s>-a(5) OF STRUCTURE s TO <any>.`,
+    `ASSIGN lcl=>get( <s>-a(5) )->* TO <any>.`,
+  ], BOUNDS);
 
   check("inline declared, the length is not known", numbered([
     `ASSIGN <gc> TO FIELD-SYMBOL(<@>). str = <@>+100(1). <@>(50) = 'A'.`,

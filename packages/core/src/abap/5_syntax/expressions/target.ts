@@ -229,7 +229,7 @@ export class Target {
       return VoidType.get(CheckSyntaxKey);
     }
     for (const part of parts) {
-      substring = offsetLengthType(substring, part, children, input);
+      substring = offsetLengthType(substring, part, children, input, context);
     }
     if (parts.length > 0 && context !== undefined && substring !== undefined) {
       this.substrings.set(node, {field: context, substring});

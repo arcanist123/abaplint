@@ -1,6 +1,7 @@
 import {ExpressionNode} from "../../nodes";
 import {INode} from "../../nodes/_inode";
 import * as Expressions from "../../2_statements/expressions";
+import {Dash} from "../../1_lexer/tokens";
 import {CGenericType, CharacterType, CLikeType, CSequenceType, DateType, DecFloat16Type, DecFloat34Type, DecFloatType,
   FloatingPointType, FloatType, HexType, Integer8Type, IntegerType, NumericType, PackedType, SimpleType, StructureType,
   TimeType, UTCLongType, VoidType, XGenericType, XSequenceType} from "../../types/basic";
@@ -15,18 +16,19 @@ import {FieldLength} from "./field_length";
 const UTCLONG_BYTE_LENGTH = 8;
 
 // Runs the syntax of an offset, "+2", or a length, "(3)", of the chain, and gives the type of the substring.
-// Directly after some field symbols the type is kept, see keepsTypeOfFieldSymbol, except for the length 0
+// Directly after some field symbols the type is kept, see keepsTypeOfFieldSymbol, except for the length 0.
+// "whole" is the type of the field in front of the offset and length, "context" already has the offset applied
 export function offsetLengthType(context: AbstractType | undefined, node: ExpressionNode, chain: readonly INode[],
-                                 input: SyntaxInput): AbstractType | undefined {
+                                 input: SyntaxInput, whole = context): AbstractType | undefined {
   const index = chain.indexOf(node);
   if (node.get() instanceof Expressions.FieldOffset) {
     const offset = FieldOffset.runSyntax(node, input);
-    return keepsTypeOfFieldSymbol(context, chain, index, input)
+    return keepsTypeOfFieldSymbol(context, whole, chain, index, input)
       ? context
       : substringType(context, offset, undefined, node, chain, input);
   }
   const length = FieldLength.runSyntax(node, input);
-  return length !== 0 && keepsTypeOfFieldSymbol(context, chain, index, input)
+  return length !== 0 && keepsTypeOfFieldSymbol(context, whole, chain, index, input)
     ? context
     : substringType(context, undefined, length, node, chain, input);
 }
@@ -120,8 +122,8 @@ export function substringType(
 }
 
 // The source of ASSIGN and the target of WRITE TO can have a substring length of 0, and an offset or length outside
-// of the field behind a field symbol. Returns the input to check such an operand with, an operand nested in it,
-// eg. a method argument, is checked as usual
+// of the field behind a field symbol, for ASSIGN also behind a component of it, "<fs>-comp(5)".
+// Returns the input to check such an operand with, an operand nested in it, eg. a method argument, is checked as usual
 export function allowLooseSubstring(input: SyntaxInput, operand: ExpressionNode): SyntaxInput {
   const chain = operand.get() instanceof Expressions.Target ? operand
     : operand.findDirectExpression(Expressions.FieldChain) || operand.findDirectExpression(Expressions.AttributeChain);
@@ -208,25 +210,34 @@ function partType(context: AbstractType, length: number, fieldLength: number): A
   return new NumericType(length);
 }
 
-// true if the offset or length at "index" directly follows a field symbol whose length is not known: one typed "c", "n", "x"
-// or "p" without a length is generic, but its type is represented with a fixed length. The bounds are not checked then, and also
-// not for the operands of allowLooseSubstring. A structure, a number and utclong are always checked, except for the generic "p"
-function keepsTypeOfFieldSymbol(context: AbstractType | undefined, children: readonly INode[], index: number,
-                                input: SyntaxInput): boolean {
-  if (context instanceof UTCLongType) {
+// true if the bounds of the offset or length at "index" are not checked, as the length of the field is not known. That is the
+// case directly after a field symbol typed "c", "n", "x" or "p" without a length: it is generic, but its type is represented
+// with a fixed length. The bounds are also not checked for the operands of allowLooseSubstring. A structure, a number and
+// utclong are always checked, except for the generic "p"
+function keepsTypeOfFieldSymbol(context: AbstractType | undefined, whole: AbstractType | undefined, children: readonly INode[],
+                                index: number, input: SyntaxInput): boolean {
+  // after an offset the context is a character field, not the structure any more
+  if (context instanceof UTCLongType || whole instanceof StructureType) {
     return false;
   }
   const symbol = children[0];
   if (!(symbol instanceof ExpressionNode)
-      || !(symbol.get() instanceof Expressions.SourceFieldSymbol || symbol.get() instanceof Expressions.TargetFieldSymbol)
-      || children.slice(1, index).some(c => !(c.get() instanceof Expressions.FieldOffset))) {
+      || !(symbol.get() instanceof Expressions.SourceFieldSymbol || symbol.get() instanceof Expressions.TargetFieldSymbol)) {
     return false;
   }
-  const identifier = input.scope.findVariable(symbol.concatTokens());
-  // after an offset the context is a character field, not the structure any more
-  if (identifier?.getType() instanceof StructureType) {
-    return false;
+  const between = children.slice(1, index).filter(c => !(c.get() instanceof Expressions.FieldOffset));
+  if (between.length === 0
+      && input.scope.findVariable(symbol.concatTokens())?.getMeta().includes(IdentifierMeta.GenericLength) === true) {
+    return true;
   }
-  return identifier?.getMeta().includes(IdentifierMeta.GenericLength) === true
-    || (isLoose(children[index], input) && numericTypeName(context) === undefined);
+  return isLoose(children[index], input)
+    && numericTypeName(context) === undefined
+    // the length "*" is the rest of the field, so there has to be one, "<fs>+4(*)"
+    && !(children[index].get() instanceof Expressions.FieldOffset && children.some(isFullLength))
+    && (between.length === 0 || (symbol.get() instanceof Expressions.SourceFieldSymbol && between.every(isComponentAccess)));
+}
+
+// "-comp", but not "->attr", "->*" or a table expression, the memory area behind these is not the one of the field symbol
+function isComponentAccess(node: INode): boolean {
+  return node.get() instanceof Dash || node.get() instanceof Expressions.ComponentName;
 }

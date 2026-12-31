@@ -36,9 +36,10 @@ export function offsetLengthType(context: AbstractType | undefined, node: Expres
 }
 
 // The offset or length of the source of ASSIGN with RANGE, the substring can leave the field, but not the data object behind
-// RANGE. Only numbers are compared with its limits, a variable or a constant is left to the runtime. The type is void outside
-// of the field. Returns undefined if the usual checks apply: without RANGE, for structures, numbers and utclong, for an offset
-// without a length, and for the length "*" behind an offset, it is the rest of the field
+// RANGE. Only numbers are compared with its limits, a variable or a constant is left to the runtime. Without RANGE the same
+// applies to a formal parameter, its limits are not known. Returns undefined if the usual checks apply: without
+// "substringRange", for structures, numbers and utclong, for an offset without a length, and for the length "*" behind an
+// offset, it is the rest of the field
 function rangeSubstring(context: AbstractType | undefined, whole: AbstractType | undefined, offset: number | undefined,
                         length: number | undefined, node: ExpressionNode, chain: readonly INode[],
                         input: SyntaxInput): AbstractType | undefined {
@@ -60,8 +61,9 @@ function rangeSubstring(context: AbstractType | undefined, whole: AbstractType |
   if (outside.issues.length === 0) {
     return type;
   }
+  range.outside = true;
   // the length behind the offset is still to be checked, it needs the type of the field
-  return node === lengthNode ? VoidType.get(CheckSyntaxKey) : context;
+  return node === lengthNode && length !== undefined ? partType(context, length, length + 1) : context;
 }
 
 function leavesRange(range: SubstringRange, context: AbstractType, chain: readonly INode[]): boolean {

@@ -7,11 +7,12 @@ import {StatementSyntax} from "../_statement_syntax";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {Dynamic} from "../expressions/dynamic";
 import {TypeUtils} from "../_type_utils";
-import {SyntaxInput, syntaxIssue} from "../_syntax_input";
+import {SubstringRange, SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {checkFieldSymbolTyping, hasGenericLengthFieldSymbol} from "../_typing_check";
 import {LanguageVersion, Release, releaseAtLeast} from "../../../version";
 import {allowLooseSubstring} from "../expressions/_substring";
 import {assignRange} from "../_assign_range";
+import {assignParameterRange, checkAssignParameter} from "../_assign_parameter";
 import {hasGenericLength} from "../_substring_parameter";
 import {TableExpression} from "../expressions/table_expression";
 
@@ -42,6 +43,7 @@ export class Assign implements StatementSyntax {
     const rangeType = range ? Source.runSyntax(range, input) : undefined;
 
     let sourceType: AbstractType | undefined;
+    let parameterRange: SubstringRange | undefined;
     const firstAssign = assignSource?.getChildren()[0];
     const secondAssign = assignSource?.getChildren()[1];
     const thirdAssign = assignSource?.getChildren()[2];
@@ -58,8 +60,9 @@ export class Assign implements StatementSyntax {
       if (isComponent === false && Assign.checkMemoryArea(theSource, input)) {
         return;
       }
+      parameterRange = theSource && range === undefined ? assignParameterRange(node, theSource, input) : undefined;
       const sourceInput = theSource && isComponent === false
-        ? allowLooseSubstring(input, theSource, range ? assignRange(theSource, range, rangeType, input) : undefined)
+        ? allowLooseSubstring(input, theSource, range ? assignRange(theSource, range, rangeType, input) : parameterRange)
         : input;
       sourceType = Source.runSyntax(theSource, sourceInput, undefined, false, isComponent === false);
       if (secondAssign?.concatTokens() === "->"
@@ -112,13 +115,19 @@ export class Assign implements StatementSyntax {
       }
     }
 
+    const like = node.findExpressionAfterToken("LIKE");
+    let likeType: AbstractType | undefined;
     for (const s of node.findAllExpressions(Expressions.Source)) {
       if (s === theSource || s === range) {
         continue;
       }
-      Source.runSyntax(s, input);
+      const type = Source.runSyntax(s, input);
+      likeType = s === like ? type : likeType;
     }
 
+    if (parameterRange?.outside) {
+      checkAssignParameter(node, theSource, sourceType, likeType, input);
+    }
   }
 
   private static findRange(node: StatementNode): ExpressionNode | undefined {

@@ -13,7 +13,8 @@ export class InlineFS {
     return rowType instanceof AnyType ? new DataType() : rowType;
   }
 
-  public static runSyntax(node: ExpressionNode, input: SyntaxInput, type: AbstractType | undefined): void {
+  /** genericLength: the type is taken over from a field symbol typed c, n, x or p without a length, so the new one is generic too */
+  public static runSyntax(node: ExpressionNode, input: SyntaxInput, type: AbstractType | undefined, genericLength = false): void {
     const token = node.findFirstExpression(Expressions.TargetFieldSymbol)?.getFirstToken();
 
     const fs = node.findFirstExpression(Expressions.FieldSymbol);
@@ -23,7 +24,10 @@ export class InlineFS {
     }
 
     if (token && type) {
-      const identifier = new TypedIdentifier(token, input.filename, type, [IdentifierMeta.InlineDefinition]);
+      const meta = genericLength
+        ? [IdentifierMeta.InlineDefinition, IdentifierMeta.GenericLength]
+        : [IdentifierMeta.InlineDefinition];
+      const identifier = new TypedIdentifier(token, input.filename, type, meta);
       input.scope.addIdentifier(identifier);
       input.scope.addReference(token, identifier, ReferenceType.DataWriteReference, input.filename);
     } else if (token) {

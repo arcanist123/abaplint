@@ -10,7 +10,8 @@ import {TypeUtils} from "../_type_utils";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {checkFieldSymbolTyping, hasGenericLengthFieldSymbol} from "../_typing_check";
 import {LanguageVersion, Release, releaseAtLeast} from "../../../version";
-import {allowEmptySubstring} from "../expressions/_substring";
+import {allowLooseSubstring} from "../expressions/_substring";
+import {hasGenericLength} from "../_substring_parameter";
 import {TableExpression} from "../expressions/table_expression";
 
 export class Assign implements StatementSyntax {
@@ -53,7 +54,7 @@ export class Assign implements StatementSyntax {
       if (isComponent === false && Assign.checkMemoryArea(theSource, input)) {
         return;
       }
-      const sourceInput = theSource && isComponent === false ? allowEmptySubstring(input, theSource) : input;
+      const sourceInput = theSource && isComponent === false ? allowLooseSubstring(input, theSource) : input;
       sourceType = Source.runSyntax(theSource, sourceInput, undefined, false, isComponent === false);
       if (secondAssign?.concatTokens() === "->"
           && thirdAssign?.get() instanceof Expressions.Dynamic
@@ -97,7 +98,8 @@ export class Assign implements StatementSyntax {
       if (isComponent) {
         FSTarget.runSyntax(target, input, AnyType.get());
       } else {
-        FSTarget.runSyntax(target, input, sourceType);
+        const chain = theSource?.findDirectExpression(Expressions.FieldChain);
+        FSTarget.runSyntax(target, input, sourceType, chain !== undefined && hasGenericLength(chain, input));
         if (Assign.isTypingChecked(node, assignSource, input) && checkFieldSymbolTyping(target, sourceType, input)) {
           return;
         }

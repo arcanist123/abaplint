@@ -5,6 +5,7 @@ import {CGenericType, CharacterType, CLikeType, CSequenceType, DateType, DecFloa
   FloatingPointType, FloatType, HexType, Integer8Type, IntegerType, NumericType, PackedType, SimpleType, StructureType,
   TimeType, UTCLongType, VoidType, XGenericType, XSequenceType} from "../../types/basic";
 import {AbstractType} from "../../types/basic/_abstract_type";
+import {IdentifierMeta} from "../../types/_typed_identifier";
 import {characterStartSubstring} from "../_character_start";
 import {findConstant} from "../_constant_operand";
 import {CheckSyntaxKey, SyntaxInput, syntaxIssue} from "../_syntax_input";
@@ -14,18 +15,18 @@ import {FieldLength} from "./field_length";
 const UTCLONG_BYTE_LENGTH = 8;
 
 // Runs the syntax of an offset, "+2", or a length, "(3)", of the chain, and gives the type of the substring.
-// Directly after a field symbol the type is kept, see isFieldSymbolItself, except for the length 0
+// Directly after some field symbols the type is kept, see keepsTypeOfFieldSymbol, except for the length 0
 export function offsetLengthType(context: AbstractType | undefined, node: ExpressionNode, chain: readonly INode[],
                                  input: SyntaxInput): AbstractType | undefined {
   const index = chain.indexOf(node);
   if (node.get() instanceof Expressions.FieldOffset) {
     const offset = FieldOffset.runSyntax(node, input);
-    return isFieldSymbolItself(context, chain, index, input)
+    return keepsTypeOfFieldSymbol(context, chain, index, input)
       ? context
       : substringType(context, offset, undefined, node, chain, input);
   }
   const length = FieldLength.runSyntax(node, input);
-  return length !== 0 && isFieldSymbolItself(context, chain, index, input)
+  return length !== 0 && keepsTypeOfFieldSymbol(context, chain, index, input)
     ? context
     : substringType(context, undefined, length, node, chain, input);
 }
@@ -76,7 +77,7 @@ export function substringType(
     return VoidType.get(CheckSyntaxKey);
   }
 
-  if (length === 0 && input.emptySubstring !== node && excludesEmptySubstring(context)) {
+  if (length === 0 && isLoose(node, input) === false && excludesEmptySubstring(context)) {
     const message = "Substring length must be greater than 0";
     input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
     return VoidType.get(CheckSyntaxKey);
@@ -118,12 +119,17 @@ export function substringType(
   return context;
 }
 
-// The source of ASSIGN and the target of WRITE TO can have a substring length of 0. Returns the input
-// to check such an operand with, an operand nested in it, eg. a method argument, is checked as usual
-export function allowEmptySubstring(input: SyntaxInput, operand: ExpressionNode): SyntaxInput {
+// The source of ASSIGN and the target of WRITE TO can have a substring length of 0, and an offset or length outside
+// of the field behind a field symbol. Returns the input to check such an operand with, an operand nested in it,
+// eg. a method argument, is checked as usual
+export function allowLooseSubstring(input: SyntaxInput, operand: ExpressionNode): SyntaxInput {
   const chain = operand.get() instanceof Expressions.Target ? operand
     : operand.findDirectExpression(Expressions.FieldChain) || operand.findDirectExpression(Expressions.AttributeChain);
-  return {...input, emptySubstring: chain?.findDirectExpression(Expressions.FieldLength)};
+  return {...input, looseSubstring: chain};
+}
+
+function isLoose(offsetOrLength: INode, input: SyntaxInput): boolean {
+  return input.looseSubstring?.getChildren().includes(offsetOrLength) === true;
 }
 
 function excludesEmptySubstring(context: AbstractType | undefined): boolean {
@@ -202,26 +208,25 @@ function partType(context: AbstractType, length: number, fieldLength: number): A
   return new NumericType(length);
 }
 
-// A field symbol typed "c" or "x" is generic, but its type is represented with length 1, so the
-// bounds of the offset or length at "index" are not checked when it directly follows the field symbol.
-// No generic type is represented by utclong or by a structure, so such a field symbol is checked
-function isFieldSymbolItself(context: AbstractType | undefined, children: readonly INode[], index: number, input: SyntaxInput): boolean {
+// true if the offset or length at "index" directly follows a field symbol whose length is not known: one typed "c", "n", "x"
+// or "p" without a length is generic, but its type is represented with a fixed length. The bounds are not checked then, and also
+// not for the operands of allowLooseSubstring. A structure, a number and utclong are always checked, except for the generic "p"
+function keepsTypeOfFieldSymbol(context: AbstractType | undefined, children: readonly INode[], index: number,
+                                input: SyntaxInput): boolean {
   if (context instanceof UTCLongType) {
     return false;
   }
   const symbol = children[0];
   if (!(symbol instanceof ExpressionNode)
-      || !(symbol.get() instanceof Expressions.SourceFieldSymbol || symbol.get() instanceof Expressions.TargetFieldSymbol)) {
+      || !(symbol.get() instanceof Expressions.SourceFieldSymbol || symbol.get() instanceof Expressions.TargetFieldSymbol)
+      || children.slice(1, index).some(c => !(c.get() instanceof Expressions.FieldOffset))) {
     return false;
   }
+  const identifier = input.scope.findVariable(symbol.concatTokens());
   // after an offset the context is a character field, not the structure any more
-  if (input.scope.findVariable(symbol.concatTokens())?.getType() instanceof StructureType) {
+  if (identifier?.getType() instanceof StructureType) {
     return false;
   }
-  for (let i = 1; i < index; i++) {
-    if (!(children[i].get() instanceof Expressions.FieldOffset)) {
-      return false;
-    }
-  }
-  return true;
+  return identifier?.getMeta().includes(IdentifierMeta.GenericLength) === true
+    || (isLoose(children[index], input) && numericTypeName(context) === undefined);
 }

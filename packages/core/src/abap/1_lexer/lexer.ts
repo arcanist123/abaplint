@@ -81,6 +81,10 @@ export class Lexer {
         const prev = this.stream.charCodeAt(beforeOffset);
         if (prev === CH_SPACE || prev === CH_NL || prev === CH_TAB || prev === CH_COLON) {
           whiteBefore = true;
+        } else if (prev === CH_COMMA && (s === "@" || s === "-" || s === "+")) {
+          // a comma separates like a blank, "f,@host" and "round( d,-2 )". Not for a parenthesis or bracket,
+          // there rule parser_missing_space needs to know that the blank is missing
+          whiteBefore = true;
         }
       }
 

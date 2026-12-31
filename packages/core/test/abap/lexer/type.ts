@@ -23,4 +23,23 @@ describe("lexer types", () => {
       expect(tokens[0].constructor["name"]).to.equals(test.type["name"]);
     });
   });
+
+  const behindComma = [
+    {abap: ",@foo", type: Tokens.WAt},
+    {abap: ",@ foo", type: Tokens.WAtW},
+    {abap: ",-1", type: Tokens.WDash},
+    {abap: ",- 1", type: Tokens.WDashW},
+    {abap: ",+1", type: Tokens.WPlus},
+    {abap: ",+ 1", type: Tokens.WPlusW},
+    // not for these, the missing blank is reported by rule parser_missing_space
+    {abap: ",(foo", type: Tokens.ParenLeft},
+    {abap: ",( foo", type: Tokens.ParenLeftW},
+    {abap: ",[foo", type: Tokens.BracketLeft},
+  ];
+  behindComma.forEach((test) => {
+    it("\"" + test.abap + "\", the token behind the comma should be " + test.type["name"], () => {
+      const tokens = new Lexer().run(new MemoryFile("foo.abap", test.abap)).tokens;
+      expect(tokens[1].constructor["name"]).to.equals(test.type["name"]);
+    });
+  });
 });

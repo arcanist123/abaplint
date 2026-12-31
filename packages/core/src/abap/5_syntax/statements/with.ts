@@ -10,8 +10,9 @@ export class With implements StatementSyntax {
     for (const c of node.findDirectExpressions(Expressions.SelectCTE)) {
       SQLHostVariables.runSyntax(c, input, Expressions.Select);
     }
+    const ctes = Select.findCommonTableExpressions(node, input);
     for (const s of node.findAllExpressions(Expressions.Select)) {
-      Select.runSyntax(s, input);
+      Select.runSyntax(s, input, false, false, ctes);
     }
   }
 }

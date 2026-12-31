@@ -39,6 +39,9 @@ const table = `<?xml version="1.0" encoding="utf-8"?>
 // a packed column with an even number of digits
 const amounts = table.replace(/ZORDERS/g, "ZAMOUNTS").replace("<LENG>000011</LENG><DECIMALS>", "<LENG>000010</LENG><DECIMALS>");
 
+// two columns, "id" is also a column of the other tables
+const small = table.replace(/ZORDERS/g, "ZSMALL").replace(/ +<DD03P><FIELDNAME>(?!ID<|QTY<).*\n/g, "").replace("<FIELDNAME>QTY<", "<FIELDNAME>TOTAL<");
+
 const filename = "zfoobar.prog.abap";
 
 function buildRegistry(source: string, version: ReleaseName): Registry {
@@ -47,6 +50,7 @@ function buildRegistry(source: string, version: ReleaseName): Registry {
   const reg = new Registry(new Config(JSON.stringify(config)));
   reg.addFile(new MemoryFile(filename, source));
   reg.addFile(new MemoryFile("zamounts.tabl.xml", amounts));
+  reg.addFile(new MemoryFile("zsmall.tabl.xml", small));
   reg.addFile(new MemoryFile("zorders.tabl.xml", table)).parse();
   return reg;
 }
@@ -497,5 +501,220 @@ ENDLOOP.`)).to.deep.equal([`Component "nonexist" not found in structure`]);
     reg.addFile(new MemoryFile("zorders.tabl.xml", table)).parse();
     const issues = reg.findIssues().filter(i => i.getFilename() === "zfoobar.prog.abap");
     expect(issues.map(i => [i.getStart().getRow(), i.getMessage()])).to.deep.equal([[2, "checkFields, field NOPE not found"]]);
+  });
+});
+
+describe("syntax, SELECT, types of inline declarations by data source", () => {
+  const join = "FROM zorders AS o INNER JOIN zsmall AS s ON o~id = s~id";
+  const cte = "WITH +c AS ( SELECT id, qty FROM zorders )";
+  const idAndQty = ["id TYPE c LENGTH 10", "qty TYPE i"];
+
+  /** "name( columns )" for the structures of the row "v" */
+  function rowOf(select: string): string[] {
+    const type = findType(select, "Newest");
+    const row = type instanceof TableType ? type.getRowType() : type;
+    expect(row).to.be.instanceof(StructureType);
+    const names = (s: StructureType) => s.getComponents().map(c => c.name.toLowerCase());
+    return (row as StructureType).getComponents().map(({name, type}) =>
+      name.toLowerCase() + (type instanceof StructureType ? `( ${names(type).slice(0, 2).join(" ")} )` : ""));
+  }
+
+  it("work area with a join", () => {
+    for (const select of [
+      `SELECT SINGLE o~id, s~total AS qty ${join} INTO @DATA(v).`,
+      `SELECT SINGLE o~id, s~total AS qty ${join} INTO @FINAL(v).`,
+      `SELECT o~id, s~total AS qty ${join} INTO @DATA(v).\nENDSELECT.`,
+      `SELECT o~id, s~total AS qty INTO @DATA(v) ${join}.\nENDSELECT.`,
+      `SELECT ${join} FIELDS o~id, s~total AS qty INTO @DATA(v).\nENDSELECT.`,
+      `SELECT o~id, s~total AS qty FROM zorders AS o LEFT OUTER JOIN zsmall AS s ON o~id = s~id INTO @DATA(v).\nENDSELECT.`,
+      `SELECT o~id, s~total AS qty FROM zorders AS o RIGHT OUTER JOIN zsmall AS s ON o~id = s~id INTO @DATA(v).\nENDSELECT.`,
+      `SELECT o~id, s~total AS qty FROM zorders AS o CROSS JOIN zsmall AS s INTO @DATA(v).\nENDSELECT.`,
+      `SELECT zorders~id, qty FROM zorders INNER JOIN zsmall ON zorders~id = zsmall~id INTO @DATA(v).\nENDSELECT.`,
+    ]) {
+      expect(columnsOf(select), select).to.deep.equal(idAndQty);
+    }
+  });
+
+  it("work area with a join, a single column is not a structure", () => {
+    expect(typeOf(`SELECT SINGLE o~id ${join} INTO @DATA(v).`)).to.equal("c LENGTH 10");
+    expect(typeOf(`SELECT SINGLE s~total AS x ${join} INTO @DATA(v).`)).to.equal("i");
+    expect(typeOf(`SELECT SINGLE o~id && s~id ${join} INTO @DATA(v).`)).to.equal("c LENGTH 20");
+    expect(typeOf(`SELECT SINGLE COUNT( * ) ${join} INTO @DATA(v).`)).to.equal("int8");
+    expect(columnsOf(`SELECT o~id ${join} INTO TABLE @DATA(v).`)).to.deep.equal(["id TYPE c LENGTH 10"]);
+  });
+
+  it("all the columns of a join, a structure for each data source", () => {
+    for (const list of ["*", "o~*, s~*"]) {
+      expect(rowOf(`SELECT SINGLE ${list} ${join} INTO @DATA(v).`)).to.deep.equal(["o( id qty )", "s( id total )"]);
+      expect(rowOf(`SELECT ${list} ${join} INTO TABLE @DATA(v).`)).to.deep.equal(["o( id qty )", "s( id total )"]);
+    }
+    expect(rowOf(`SELECT * FROM zorders INNER JOIN zsmall AS s ON zorders~id = s~id INTO TABLE @DATA(v).`))
+      .to.deep.equal(["zorders( id qty )", "s( id total )"]);
+    expect(rowOf(`SELECT * FROM zorders AS o INNER JOIN ( zsmall AS s INNER JOIN zsmall AS t ON s~id = t~id ) ON o~id = s~id
+      INTO TABLE @DATA(v).`)).to.deep.equal(["o( id qty )", "s( id total )", "t( id total )"]);
+  });
+
+  it("alias~* alone, the columns are not nested", () => {
+    const columns = ["id TYPE c LENGTH 10", "total TYPE i"];
+    expect(columnsOf(`SELECT s~* FROM zsmall AS s INTO TABLE @DATA(v).`)).to.deep.equal(columns);
+    expect(columnsOf(`SELECT SINGLE s~* FROM zsmall AS s INTO @DATA(v).`)).to.deep.equal(columns);
+    expect(columnsOf(`SELECT s~* FROM zsmall AS s INTO @DATA(v).\nENDSELECT.`)).to.deep.equal(columns);
+    expect(columnsOf(`SELECT zsmall~* FROM zsmall INTO TABLE @DATA(v).`)).to.deep.equal(columns);
+    expect(columnsOf(`SELECT s~* ${join} INTO TABLE @DATA(v).`)).to.deep.equal(columns);
+  });
+
+  it("alias~* with other columns, a structure with the name of the alias", () => {
+    expect(rowOf(`SELECT s~*, o~qty ${join} INTO TABLE @DATA(v).`)).to.deep.equal(["s( id total )", "qty"]);
+    expect(rowOf(`SELECT SINGLE o~qty, s~* ${join} INTO @DATA(v).`)).to.deep.equal(["qty", "s( id total )"]);
+    expect(rowOf(`SELECT s~*, s~id, 1 AS x FROM zsmall AS s INTO TABLE @DATA(v).`)).to.deep.equal(["s( id total )", "id", "x"]);
+    expect(rowOf(`SELECT zsmall~*, 1 AS x FROM zsmall INTO TABLE @DATA(v).`)).to.deep.equal(["zsmall( id total )", "x"]);
+  });
+
+  it("a common table expression", () => {
+    for (const select of [
+      `SELECT id, qty FROM +c INTO TABLE @DATA(v).`,
+      `SELECT * FROM +c INTO TABLE @DATA(v).`,
+      `SELECT +c~* FROM +c INTO TABLE @DATA(v).`,
+      `SELECT x~* FROM +c AS x INTO TABLE @DATA(v).`,
+      `SELECT FROM +c FIELDS +c~id, qty INTO TABLE @DATA(v).`,
+      `SELECT * FROM +c INTO @DATA(v).\nENDWITH.`,
+      `SELECT id, x~qty FROM +c AS x INTO @FINAL(v).\nENDWITH.`,
+    ]) {
+      expect(columnsOf(`${cte} ${select}`), select).to.deep.equal(idAndQty);
+    }
+    expect(typeOf(`${cte} SELECT qty FROM +c INTO @DATA(v).\nENDWITH.`)).to.equal("i");
+    expect(typeOf(`${cte} SELECT id, qty FROM +c INTO (@DATA(w), @DATA(v)).\nENDWITH.`)).to.equal("i");
+    expect(columnsOf(`WITH +c AS ( SELECT id FROM zorders ) SELECT * FROM +c INTO @DATA(v).\nENDWITH.`)).to.deep.equal(["id TYPE c LENGTH 10"]);
+  });
+
+  it("the columns of a common table expression", () => {
+    const total = ["id TYPE c LENGTH 10", "total TYPE i"];
+    const lists: {definition: string, columns: string[]}[] = [
+      {definition: "+c AS ( SELECT * FROM zsmall )", columns: total},
+      {definition: "+c AS ( SELECT s~* FROM zsmall AS s )", columns: total},
+      {definition: "+c AS ( SELECT FROM zorders FIELDS id, qty )", columns: idAndQty},
+      {definition: "+c AS ( SELECT DISTINCT id, ( qty ) FROM zorders )", columns: idAndQty},
+      {definition: `+c AS ( SELECT s~*, o~qty ${join} )`, columns: [...total, "qty TYPE i"]},
+      {definition: "+c( x, y ) AS ( SELECT id, qty FROM zorders )", columns: ["x TYPE c LENGTH 10", "y TYPE i"]},
+      {definition: "+c( x, y ) AS ( SELECT * FROM zsmall )", columns: ["x TYPE c LENGTH 10", "y TYPE i"]},
+      {definition: `+c( x, y ) AS ( SELECT o~id, s~id ${join} )`, columns: ["x TYPE c LENGTH 10", "y TYPE c LENGTH 10"]},
+      {definition: "+c( x, n ) AS ( SELECT id, COUNT( * ) FROM zorders GROUP BY id )", columns: ["x TYPE c LENGTH 10", "n TYPE int8"]},
+      {definition: "+c AS ( SELECT id && 'x' AS y, 'ab ' AS z, MAX( day ) AS d FROM zorders GROUP BY id )",
+        columns: ["y TYPE c LENGTH 11", "z TYPE c LENGTH 3", "d TYPE d"]},
+      {definition: "+b AS ( SELECT id, qty FROM zorders ), +c AS ( SELECT qty AS n, id FROM +b )", columns: ["n TYPE i", "id TYPE c LENGTH 10"]},
+      {definition: "+b AS ( SELECT id, qty FROM zorders ), +c AS ( SELECT +b~*, 1 AS one FROM +b )", columns: [...idAndQty, "one TYPE i"]},
+      {definition: "+a AS ( SELECT qty FROM zorders ), +b AS ( SELECT id FROM zorders ), +c AS ( SELECT * FROM +b CROSS JOIN +a )", columns: idAndQty},
+      {definition: "+c AS ( SELECT left( id, 3 ) AS p FROM zorders UNION SELECT id AS q FROM zorders )", columns: ["p TYPE c LENGTH 10"]},
+      {definition: "+c AS ( SELECT left( id, 3 ) AS p FROM zorders UNION ( SELECT id AS p FROM zorders ) )", columns: ["p TYPE c LENGTH 10"]},
+      {definition: "+c( x ) AS ( SELECT 'a' AS p FROM zorders UNION ALL SELECT id FROM zorders )", columns: ["x TYPE c LENGTH 10"]},
+    ];
+    for (const {definition, columns} of lists) {
+      expect(columnsOf(`WITH ${definition} SELECT * FROM +c INTO TABLE @DATA(v).`), definition).to.deep.equal(columns);
+    }
+  });
+
+  it("a common table expression in a join and in UNION", () => {
+    const on = "INNER JOIN zsmall AS s";
+    expect(rowOf(`${cte} SELECT * FROM +c ${on} ON +c~id = s~id INTO TABLE @DATA(v).`)).to.deep.equal(["c( id qty )", "s( id total )"]);
+    expect(rowOf(`${cte} SELECT * FROM +c AS x ${on} ON x~id = s~id INTO @DATA(v).\nENDWITH.`)).to.deep.equal(["x( id qty )", "s( id total )"]);
+    expect(rowOf(`${cte} SELECT +c~*, 1 AS x FROM +c INTO TABLE @DATA(v).`)).to.deep.equal(["c( id qty )", "x"]);
+    expect(columnsOf(`${cte} SELECT +c~id, total AS qty FROM +c ${on} ON +c~id = s~id INTO TABLE @DATA(v).`)).to.deep.equal(idAndQty);
+    // qty is not a column of the database table
+    expect(columnsOf(`${cte} SELECT s~id, qty FROM +c ${on} ON +c~id = s~id INTO TABLE @DATA(v).`)).to.deep.equal(idAndQty);
+    expect(columnsOf(`${cte} SELECT left( id, 1 ) AS id, qty FROM +c UNION SELECT id, total AS qty FROM zsmall INTO TABLE @DATA(v).`))
+      .to.deep.equal(idAndQty);
+  });
+
+  it("the columns of a common table expression keep the number of digits", () => {
+    const square = (list: string) => typeOf(`WITH +c AS ( ${list} ) SELECT p * p AS q FROM +c INTO @DATA(v).\nENDWITH.`);
+    expect(square("SELECT amount AS p FROM zamounts")).to.equal("p LENGTH 11 DECIMALS 4");
+    expect(square("SELECT CAST( id AS DEC( 10 ) ) AS p FROM zorders")).to.equal("p LENGTH 11 DECIMALS 0");
+    expect(square("SELECT CAST( id AS DEC( 10 ) ) AS p FROM zorders UNION SELECT CAST( id AS DEC( 8 ) ) AS p FROM zorders"))
+      .to.equal("p LENGTH 11 DECIMALS 0");
+  });
+
+  it("an internal table", () => {
+    const data = `TYPES: BEGIN OF ty,
+  id TYPE c LENGTH 10,
+  qty TYPE i,
+END OF ty.
+DATA tab TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.\n`;
+    for (const list of ["*", "t~*", "id, t~qty"]) {
+      expect(columnsOf(`${data}SELECT ${list} FROM @tab AS t INTO TABLE @DATA(v).`)).to.deep.equal(idAndQty);
+    }
+    expect(typeOf(`${data}SELECT SINGLE qty FROM @tab AS t INTO @DATA(v).`)).to.equal("i");
+    const itabJoin = "FROM @tab AS t INNER JOIN zsmall AS s ON t~id = s~id";
+    expect(rowOf(`${data}SELECT * ${itabJoin} INTO TABLE @DATA(v).`)).to.deep.equal(["t( id qty )", "s( id total )"]);
+    expect(columnsOf(`${data}SELECT s~id, qty ${itabJoin} INTO TABLE @DATA(v).`)).to.deep.equal(idAndQty);
+  });
+
+  it("NEW, a reference to the row or table", () => {
+    const target = "INTO NEW @DATA(ref).\nDATA(v) = ref->";
+    expect(typeOf(`SELECT SINGLE * FROM zsmall ${target}id.`)).to.equal("c LENGTH 10");
+    expect(typeOf(`SELECT SINGLE o~id, s~total ${join} ${target}total.`)).to.equal("i");
+    expect(typeOf(`SELECT SINGLE o~id ${join} ${target}*.`)).to.equal("c LENGTH 10");
+    expect(columnsOf(`${cte} SELECT * FROM +c INTO TABLE NEW @DATA(ref).\nDATA(v) = ref->*.`)).to.deep.equal(idAndQty);
+    expect(typeOf(`SELECT SINGLE id, total FROM zsmall INTO (NEW @DATA(w), NEW @DATA(ref)).\nDATA(v) = ref->*.`)).to.equal("i");
+    expect(findType(`SELECT SINGLE * FROM voided INTO NEW @DATA(ref).\nDATA(v) = ref->field.`, "Newest")).to.be.instanceof(VoidType);
+  });
+
+  it("an unknown component is reported", () => {
+    const line = (row: string) => `${row}-nonexist = 2.`;
+    const loop = `LOOP AT tab INTO DATA(row).\n  ${line("row")}\nENDLOOP.`;
+    for (const code of [
+      `SELECT SINGLE o~id, s~total ${join} INTO @DATA(row).\n${line("row")}`,
+      `SELECT SINGLE * ${join} INTO @DATA(row).\n${line("row-s")}`,
+      `SELECT s~* FROM zsmall AS s INTO TABLE @DATA(tab).\n${loop}`,
+      `${cte} SELECT id, qty FROM +c INTO TABLE @DATA(tab).\n${loop}`,
+      `${cte} SELECT id, qty FROM +c INTO @DATA(row).\n${line("row")}\nENDWITH.`,
+    ]) {
+      expect(messages(code), code).to.deep.equal([`Component "nonexist" not found in structure`]);
+    }
+  });
+
+  it("void if something is not known, no errors", () => {
+    const loop = "LOOP AT tab INTO DATA(row).\n  row-field = 2.\nENDLOOP.";
+    for (const code of [
+      `SELECT SINGLE o~id, s~field FROM zorders AS o INNER JOIN voided AS s ON o~id = s~id INTO @DATA(row).\nrow-field = 2.`,
+      `SELECT SINGLE * FROM zorders AS o INNER JOIN voided AS s ON o~id = s~id INTO @DATA(row).\nrow-s-field = 2.`,
+      `SELECT SINGLE s~*, o~id FROM zorders AS o INNER JOIN voided AS s ON o~id = s~id INTO @DATA(row).\nrow-s-field = 2.`,
+      `SELECT v~* FROM voided AS v INTO TABLE @DATA(tab).\n${loop}`,
+      `SELECT v~*, 1 AS x FROM voided AS v INTO TABLE @DATA(tab).\nLOOP AT tab INTO DATA(row).\n  row-v-field = 2.\nENDLOOP.`,
+      `WITH +c AS ( SELECT * FROM voided ) SELECT * FROM +c INTO TABLE @DATA(tab).\n${loop}`,
+      `WITH +c AS ( SELECT id, field FROM voided ) SELECT id, field FROM +c INTO TABLE @DATA(tab).\n${loop}`,
+      `WITH +c AS ( SELECT * FROM voided ), +d AS ( SELECT field FROM +c ) SELECT * FROM +d INTO TABLE @DATA(tab).\n${loop}`,
+      `WITH +c AS ( SELECT (list) FROM zorders ) SELECT * FROM +c INTO TABLE @DATA(tab).\n${loop}`.replace(/^/, "DATA list TYPE string.\n"),
+      `WITH +c AS ( SELECT id, @sy-uname AS u FROM zorders ) SELECT * FROM +c INTO TABLE @DATA(tab).
+LOOP AT tab INTO DATA(row).
+  row-u = 2.
+ENDLOOP.`,
+      `SELECT * FROM zorders\\_assoc AS a INTO TABLE @DATA(tab).\n${loop}`,
+      `SELECT field FROM zorders\\_assoc AS a INTO TABLE @DATA(tab).\n${loop}`,
+      `DATA it TYPE STANDARD TABLE OF voided WITH DEFAULT KEY.\nSELECT * FROM @it AS t INTO TABLE @DATA(tab).\n${loop}`,
+    ]) {
+      expect(messages(code), code).to.deep.equal([]);
+    }
+  });
+
+  it("only the type of one column is not known", () => {
+    const row = (findType(`WITH +c AS ( SELECT id, replace( id, @sy-uname, 'yy' ) AS p FROM zorders )
+      SELECT * FROM +c INTO TABLE @DATA(v).`, "Newest") as TableType).getRowType() as StructureType;
+    expect(row.getComponentByName("id")?.toABAP()).to.equal("c LENGTH 10");
+    expect(row.getComponentByName("p")).to.be.instanceof(VoidType);
+  });
+
+  it("the group of an include is not a column of a common table expression", () => {
+    const fields = field("NODE", "<KEYFLAG>X</KEYFLAG><DATATYPE>CHAR</DATATYPE><LENG>000010</LENG>")
+      + field(".INCLUDE", "<PRECFIELD>ZSMALL</PRECFIELD><GROUPNAME>GRP</GROUPNAME>");
+    const grouped = table.replace(/ZORDERS/g, "ZGROUPED").replace(/<DD03P>[\s\S]*<\/DD03P>/, fields);
+    const run = (code: string) => {
+      const reg = buildRegistry(code, "Newest");
+      reg.addFile(new MemoryFile("zgrouped.tabl.xml", grouped)).parse();
+      return reg.findIssues().map(i => i.getMessage());
+    };
+    expect(run(`SELECT SINGLE g~* FROM zgrouped AS g INTO @DATA(row).\nrow-grp-total = 2.\nrow-total = 2.`)).to.deep.equal([]);
+    expect(run(`WITH +c AS ( SELECT * FROM zgrouped ) SELECT * FROM +c INTO @DATA(row).\nrow-total = 2.\nENDWITH.`)).to.deep.equal([]);
+    expect(run(`WITH +c AS ( SELECT * FROM zgrouped ) SELECT * FROM +c INTO @DATA(row).\nrow-grp-total = 2.\nENDWITH.`))
+      .to.deep.equal([`Component "grp" not found in structure`]);
   });
 });

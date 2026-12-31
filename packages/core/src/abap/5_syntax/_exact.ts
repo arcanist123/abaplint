@@ -225,9 +225,9 @@ function isVariableSubstring(node: ExpressionNode | undefined, type: AbstractTyp
     && hasVariableLength(node, input);
 }
 
-/** a substring of a character-like structure has the type of the structure, here it is c of the length of the substring.
- * If it covers the whole structure, "struct(5)" or "struct+0(*)", it stands for the structure itself. Other operands and
- * targets keep their type */
+/** a substring of a structure can still have the type of the structure, eg. with the length *, here it is c of the length
+ * of the substring. If it covers the whole structure, "struct(5)" or "struct+0(*)", it stands for the structure itself.
+ * Other operands and targets keep their type */
 function typeOfStructureSubstring(node: ExpressionNode, type: AbstractType, input: SyntaxInput): AbstractType {
   const structure = TypeUtils.withoutHeader(type);
   const chain = substringChain(node);

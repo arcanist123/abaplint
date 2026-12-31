@@ -4,6 +4,7 @@ import {Release} from "../../../version";
 import {IStatementRunnable} from "../statement_runnable";
 import {DashW, ParenLeftW, WAt, WDash, WDashW, WParenLeftW, WParenRightW} from "../../1_lexer/tokens";
 import {SQLSetOpGroup} from "./sql_set_op_group";
+import {SQLOrderedSubquery} from "./sql_ordered_subquery";
 import {buildSelectCore} from "./_select_core";
 import {SQLLikeRegexpr} from "./sql_like_regexpr";
 
@@ -19,7 +20,7 @@ export class SQLCompare extends Expression {
 
     const nul = seq("IS", optPrio("NOT"), altPrio("NULL", ver(Release.v753, "INITIAL", {also: AlsoIn.OpenABAP})));
 
-    const sub = seq(optPrio(altPrio("ALL", "ANY", "SOME")), altPrio(subSelect, simpleScalarSubSelect));
+    const sub = seq(optPrio(altPrio("ALL", "ANY", "SOME")), altPrio(subSelect, SQLOrderedSubquery, simpleScalarSubSelect));
 
     const source = new SQLSource();
 
@@ -45,7 +46,7 @@ export class SQLCompare extends Expression {
                         nul);
     const rett = seq(lhs, rhs);
 
-    const exists = seq("EXISTS", altPrio(subSelect, simpleSubSelect));
+    const exists = seq("EXISTS", altPrio(subSelect, SQLOrderedSubquery, simpleSubSelect));
 
     return altPrio(exists, Dynamic, rett);
   }

@@ -9,6 +9,7 @@ import {DatabaseTableSource} from "./database_table";
 import {Dynamic} from "./dynamic";
 import {Source} from "./source";
 import {SQLIn} from "./sql_in";
+import {SQLSetOpGroup} from "./sql_set_op_group";
 import {SQLSource} from "./sql_source";
 
 export class SQLCompare {
@@ -41,6 +42,11 @@ export class SQLCompare {
     const sqlin = node.findDirectExpression(Expressions.SQLIn);
     if (sqlin) {
       SQLIn.runSyntax(sqlin, input);
+    }
+
+    const ordered = node.findDirectExpression(Expressions.SQLOrderedSubquery);
+    if (ordered) {
+      SQLSetOpGroup.runSyntax(ordered, input);
     }
 
     const fieldName = node.findDirectExpression(Expressions.SQLFieldName)?.concatTokens().toUpperCase();

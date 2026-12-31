@@ -35,7 +35,7 @@ export class DeleteDatabase implements StatementSyntax {
       const fields = node.findAllExpressions(Expressions.SQLCompare)
         .map(compare => compare.findDirectExpression(Expressions.SQLFieldName)?.concatTokens().toUpperCase())
         .filter(field => field !== undefined);
-      for (const orderBy of node.findAllExpressions(Expressions.SQLOrderBy)) {
+      for (const orderBy of node.findDirectExpressions(Expressions.SQLOrderBy)) {
         fields.push(...orderBy.findAllExpressions(Expressions.SQLFieldName).map(field => field.concatTokens().toUpperCase()));
       }
       checkDatabaseFields(fields, [dbSource], input, node.getFirstToken());

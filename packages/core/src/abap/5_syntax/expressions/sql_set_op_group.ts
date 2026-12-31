@@ -10,7 +10,7 @@ export class SQLSetOpGroup {
       Select.runSyntax(node, input, true);
     }
 
-    for (const group of node.findDirectExpressions(Expressions.SQLSetOpGroup)) {
+    for (const group of node.findDirectExpressionsMulti([Expressions.SQLSetOpGroup, Expressions.SQLOrderedSubquery])) {
       SQLSetOpGroup.runSyntax(group, input);
     }
 

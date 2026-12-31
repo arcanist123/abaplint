@@ -2,19 +2,33 @@ import {regex as reg, Expression, opt, tok, alt, seq} from "../combi";
 import {IStatementRunnable} from "../statement_runnable";
 import {ParenLeft, ParenRightW, WParenLeft, ParenRight} from "../../1_lexer/tokens";
 import {SimpleFieldChain2} from "./simple_field_chain2";
+import {WriteNewLinePosition} from "./write_new_line_position";
 
 export class WriteOffsetLength extends Expression {
   public getRunnable(): IStatementRunnable {
 
-    const post = seq(alt(SimpleFieldChain2, reg(/^[\d]+$/), reg(/^\*$/)), alt(tok(ParenRightW), tok(ParenRight)));
-    const wlength = seq(tok(WParenLeft), post);
-    const length = seq(alt(tok(WParenLeft), tok(ParenLeft)), post);
+    const simple = new SimpleFieldChain2();
+    const dereference = new SimpleFieldChain2({dereference: true});
+    const number = reg(/^\d+$/);
 
-    const complex = alt(wlength,
-                        seq(alt(SimpleFieldChain2, reg(/^\/?[\w\d]+$/), "/"), opt(length)));
+    const post = (chain: SimpleFieldChain2) => seq(alt(chain, number, reg(/^\*$/)), alt(tok(ParenRightW), tok(ParenRight)));
+    const length = seq(tok(ParenLeft), post(dereference));
+    const lengthAfterBlank = seq(tok(WParenLeft), post(simple));
 
-    const at = seq(opt("AT"), complex);
+    const newLine = alt(seq(alt(WriteNewLinePosition, reg(/^\/\d+$/)), opt(length)),
+                        seq(reg(/^\/\w+$/), lengthAfterBlank),
+                        seq("/", opt(alt(length, lengthAfterBlank))));
 
-    return at;
+    const at = seq("AT", alt(newLine,
+                             seq(tok(WParenLeft), post(dereference)),
+                             seq(alt(dereference, number), opt(length)),
+                             seq(alt(simple, number), lengthAfterBlank)));
+
+    // without "AT" a dereferenced data reference is only expected together with the slash
+    const withoutAt = alt(newLine,
+                          lengthAfterBlank,
+                          seq(alt(simple, number), opt(alt(seq(tok(ParenLeft), post(simple)), lengthAfterBlank))));
+
+    return alt(at, withoutAt);
   }
 }

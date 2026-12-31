@@ -16,6 +16,8 @@ const tests = [
   "ULINE AT /(10) NO-GAP.",
   "ULINE AT p_offset(131).",
   "ULINE AT column(length).",
+  "ULINE AT num->*(5).",
+  "ULINE AT /ref->*-n(ref->*-n).",
 ];
 
 statementType(tests, "ULINE", Statements.Uline);

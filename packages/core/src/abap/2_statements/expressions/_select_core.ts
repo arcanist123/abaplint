@@ -69,13 +69,13 @@ export function buildSelectSingleCore(allowInto = false, allowForUpdate = false)
     seq(whereClause, groupHaving, trailingOpts));
 
   const singleAfterFrom = seq(
-    SQLFrom, client, byp, conn,
+    SQLFrom, client, bufferAndConnection(),
     altPrio(
       seq(intoSingle, afterEarlyInto),
       seq(optPrio(sqlFields), whereAndInto),
     ),
   );
-  const singleIntoBeforeFrom = seq(intoSingle, SQLFrom, client, byp, conn, whereClause, groupHaving, trailingOpts);
+  const singleIntoBeforeFrom = seq(intoSingle, SQLFrom, client, bufferAndConnection(), whereClause, groupHaving, trailingOpts);
 
   return seq(fieldList, byp, altPrio(singleIntoBeforeFrom, singleAfterFrom));
 }

@@ -5,6 +5,7 @@ import {Expression, ver, seq, tok, optPrio, opt, altPrio, starPrio, plusPrio, Al
 import {IStatementRunnable} from "../statement_runnable";
 import {Constant} from "./constant";
 import {SQLCond} from "./sql_cond";
+import {SQLField} from "./sql_field";
 import {SQLFieldName} from "./sql_field_name";
 import {SQLSource} from "./sql_source";
 export class SQLCase extends Expression {
@@ -19,14 +20,18 @@ export class SQLCase extends Expression {
                           Constant);
     // a "-" without blanks is part of a name, "@sy-uname", and not a subtraction
     const operator = altPrio("+", tok(WDashW), tok(WDash), tok(DashW), "*", "/", "&&");
-    const sub = seq(operator, optPrio(tok(WParenLeftW)), field, optPrio(tok(WParenRightW)));
+    const {paren, minusOrParen} = SQLField.buildCalculation();
+    const sub = seq(operator, altPrio(paren, field));
 
     const source = altPrio(SQLCase, SQLAggregation, SQLFunction, SQLFieldName, SQLSource, Constant);
-    const parenSource = seq(tok(WParenLeftW), source, tok(WParenRightW));
-    const val = altPrio(SQLCond, Constant, abap);
-    const when = seq("WHEN", val, "THEN", altPrio(parenSource, seq(optPrio("-"), source)), starPrio(sub));
-    const else_ = seq("ELSE", altPrio(parenSource, seq(optPrio("-"), source)));
+    // everything else in parentheses is left to "paren", else a nested CASE with an error is tried twice per level
+    const parenSource = seq(tok(WParenLeftW), altPrio(SQLFieldName, SQLSource), tok(WParenRightW));
+    const val = altPrio(new SQLCond(true), Constant, abap, minusOrParen);
+    const result = seq(altPrio(parenSource, seq(optPrio("-"), altPrio(source, paren))), starPrio(sub));
+    const when = seq("WHEN", val, "THEN", result);
+    const else_ = seq("ELSE", result);
+    const operand = altPrio(SQLFieldName, abap, Constant, minusOrParen);
 
-    return ver(Release.v740sp05, seq("CASE", opt(altPrio(SQLFieldName, abap, Constant)), plusPrio(when), optPrio(else_), "END"), {also: AlsoIn.OpenABAP});
+    return ver(Release.v740sp05, seq("CASE", opt(operand), plusPrio(when), optPrio(else_), "END"), {also: AlsoIn.OpenABAP});
   }
 }

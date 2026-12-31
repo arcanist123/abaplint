@@ -4,10 +4,13 @@ import {ExpressionNode, StatementNode} from "../../nodes";
 import {CharacterType, IntegerType, NumericType, StructureType} from "../../types/basic";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {CurrentScope} from "../_current_scope";
+import {ReferenceType} from "../_reference";
 import {SyntaxInput} from "../_syntax_input";
 import {DatabaseTableSource} from "./database_table";
 import {Dynamic} from "./dynamic";
+import {FieldChain} from "./field_chain";
 import {Source} from "./source";
+import {SQLHostVariables} from "./sql_host_variables";
 import {SQLIn} from "./sql_in";
 import {SQLSource} from "./sql_source";
 
@@ -23,8 +26,16 @@ export class SQLCompare {
       return;
     }
 
-    for (const s of node.findDirectExpressions(Expressions.SimpleSource3)) {
+    for (const s of node.findDirectExpressionsMulti([Expressions.SimpleSource3, Expressions.Source])) {
       Source.runSyntax(s, input);
+    }
+
+    // the operands of a calculation in the condition of CASE, "n > - @i" and "n > ( 2 * ( @i + 1 ) )"
+    for (const s of node.findDirectExpressions(Expressions.SimpleFieldChain2)) {
+      FieldChain.runSyntax(s, input, ReferenceType.DataReadReference);
+    }
+    for (const s of node.findDirectExpressions(Expressions.SQLParenCalculation)) {
+      SQLHostVariables.runSyntax(s, input);
     }
 
     for (const s of node.findDirectExpressions(Expressions.SQLSource)) {

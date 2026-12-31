@@ -82,7 +82,7 @@ function run(statement: string): string[] {
   return runMulti(files(statement)).map(i => i.getMessage());
 }
 
-describe("syntax, UPDATE SET with SQL functions and dynamic parts", () => {
+describe("syntax, UPDATE SET with SQL functions, dynamic parts and a minus", () => {
 
   const ok = [
     "UPDATE ztab SET n = abs( n ).",
@@ -116,6 +116,16 @@ describe("syntax, UPDATE SET with SQL functions and dynamic parts", () => {
     "UPDATE ztab SET: n = 1, (dyn).",
     "UPDATE (dyn) SET nope = 1, (dyn).",
     "UPDATE ztab SET ('N = 1'), (dyn).",
+    "UPDATE ztab SET n = n -i.",
+    "UPDATE ztab SET n = n -s-a.",
+    "UPDATE ztab SET n = n -sy-index.",
+    "UPDATE ztab SET n = n -'5'.",
+    "UPDATE ztab SET n = n -ztab~m.",
+    "UPDATE ztab SET n = ztab~n -i.",
+    "UPDATE ztab SET n = n -i m = m -i WHERE c = 'a'.",
+    "UPDATE ztab SET: n = n -i, m = m -i WHERE c = 'a'.",
+    "UPDATE ztab SET n = n -i (dyn).",
+    "UPDATE (dyn) SET nope = nope -i.",
   ];
   for (const abap of ok) {
     it("ok, " + abap, () => {
@@ -147,6 +157,11 @@ describe("syntax, UPDATE SET with SQL functions and dynamic parts", () => {
     ["UPDATE ztab SET nope = 1, (dyn).", "nope"],
     ["UPDATE ztab SET (dyn) nope = 1.", "nope"],
     ["UPDATE ztab SET (dyn), n = 1 WHERE nope = 1.", "nope"],
+    ["UPDATE ztab SET n = n -nope.", "nope"],
+    ["UPDATE ztab SET n = n -s-nope.", "nope"],
+    ["UPDATE ztab SET n = n -nope m = 1.", "nope"],
+    ["UPDATE ztab SET n = nope -i.", "nope"],
+    ["UPDATE ztab SET nope = nope -i.", "nope"],
   ];
   for (const [abap, expected] of error) {
     it("error, " + abap, () => {
@@ -162,6 +177,21 @@ describe("syntax, UPDATE SET with SQL functions and dynamic parts", () => {
   DATA lv_two TYPE i.
   DATA lv_three TYPE i.
   UPDATE ztab SET n = abs( @lv_one ), m = m + coalesce( m, @( lv_two + 1 ) ).
+ENDFORM.`;
+    const reg = new Registry();
+    reg.addFile(new MemoryFile("ztab.tabl.xml", ztab));
+    reg.addFile(new MemoryFile("zfoobar.prog.abap", abap));
+    reg.parse();
+    const messages = new UnusedVariables().initialize(reg).run(reg.getObject("PROG", "ZFOOBAR")!).map(i => i.getMessage());
+    expect(messages.length).to.equal(1);
+    expect(messages[0]).to.contain("lv_three");
+  });
+
+  it("a host variable directly behind a minus is used", () => {
+    const abap = `FORM foo.
+  DATA lv_one TYPE i.
+  DATA lv_three TYPE i.
+  UPDATE ztab SET n = n -lv_one.
 ENDFORM.`;
     const reg = new Registry();
     reg.addFile(new MemoryFile("ztab.tabl.xml", ztab));

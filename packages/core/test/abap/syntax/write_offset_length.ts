@@ -79,6 +79,7 @@ describe("syntax.ts, the position and length in WRITE AT and ULINE AT", () => {
     `(num->*)`,
     `num->*(num->*)`,
     `num->*(*)`,
+    `num->*(**)`,
     `num->*(i)`,
     `i(num->*)`,
     `ref->*-n(ref->*-n)`,
@@ -96,6 +97,7 @@ describe("syntax.ts, the position and length in WRITE AT and ULINE AT", () => {
     `/num->*`,
     `/num->*(5)`,
     `/num->*(*)`,
+    `/num->*(**)`,
     `/(num->*)`,
     `/5(num->*)`,
     `/ref->*-n(ref->*-n)`,
@@ -110,11 +112,18 @@ describe("syntax.ts, the position and length in WRITE AT and ULINE AT", () => {
     `5(3)`,
     `(5)`,
     `(*)`,
+    `(**)`,
+    `5(**)`,
+    `i(**)`,
+    `st-n(**)`,
     `i(i)`,
     `/`,
     `/5`,
     `/5(3)`,
     `/(i)`,
+    `/(**)`,
+    `/5(**)`,
+    `/i(**)`,
     `/i`,
     `/i(i)`,
     `/I(5)`,
@@ -157,6 +166,25 @@ describe("syntax.ts, the position and length in WRITE AT and ULINE AT", () => {
     `WRITE /num->*(5) c.`,
     `WRITE /5(num->*) c.`,
     `ULINE /num->*.`,
+    // the minimum and the maximum length
+    `WRITE (*) c.`,
+    `WRITE (**) c.`,
+    `WRITE (**)c.`,
+    `WRITE (**) 'A'.`,
+    `WRITE /(**) c.`,
+    `WRITE 5(**) c.`,
+    `WRITE /5(**) c.`,
+    `WRITE /i(**) c.`,
+    `WRITE: (**) c, /(**) c, 5(**) c, AT i(**) c, / c.`,
+    `WRITE: / c,(**) c.`,
+    `WRITE (**) c NO-GAP COLOR 3 LEFT-JUSTIFIED.`,
+    `WRITE AT (**) c UNDER z.`,
+    `WRITE (**) sy-uzeit ENVIRONMENT TIME FORMAT.`,
+    `WRITE\n(**) c.`,
+    `ULINE (*).`,
+    `ULINE (**).`,
+    `ULINE /(**) NO-GAP.`,
+    `ULINE: (**), AT 5(**).`,
     // no position
     `WRITE num->*.`,
     `WRITE / num->*.`,
@@ -205,6 +233,24 @@ describe("syntax.ts, the position and length in WRITE AT and ULINE AT", () => {
     `WRITE AT num->* (5) c.`,
     `WRITE AT num->*( 5 ) c.`,
     `WRITE AT num->* + 1 c.`,
+    `WRITE (***) c.`,
+    `WRITE ( ** ) c.`,
+    `WRITE (** ) c.`,
+    `WRITE ( **) c.`,
+    `WRITE i(**) c.`,
+    `ULINE i(**).`,
+    `WRITE 5 (**) c.`,
+    `WRITE / (**) c.`,
+    `WRITE AT i (**) c.`,
+    `WRITE AT /i (**) c.`,
+    `WRITE (**).`,
+    `WRITE /(**).`,
+    `WRITE c(**).`,
+    `WRITE c+1(**).`,
+    `WRITE c TO z(**).`,
+    `ULINE (***).`,
+    `ULINE ( ** ).`,
+    `ULINE 5 (**).`,
     `WRITE AT /num->* (5) c.`,
     `WRITE AT tab[ 1 ]-n c.`,
     `WRITE AT lo->get( ) c.`,
@@ -221,6 +267,28 @@ describe("syntax.ts, the position and length in WRITE AT and ULINE AT", () => {
     const node = statement.findDirectExpression(Expressions.WriteOffsetLength);
     expect(node?.findDirectExpression(Expressions.WriteNewLinePosition)?.concatTokens()).to.equal("/ref->*-n");
     expect(node?.findDirectExpression(Expressions.SimpleFieldChain2)?.concatTokens()).to.equal("num->*");
+  });
+
+  it("the maximum length is a single token", () => {
+    const [statement] = run(`WRITE AT i(**) c.`).statements;
+    const node = statement.findDirectExpression(Expressions.WriteOffsetLength);
+    expect(node?.getChildren().map(n => n.concatTokens())).to.deep.equal(["AT", "i", "(", "**", ")"]);
+  });
+
+  it("stars in the first column start a comment, also inside of WRITE", () => {
+    const {reg, statements} = run(`WRITE (**)\n** comment\nc.`);
+    expect(statements.filter(s => s.get() instanceof Statements.Write).length).to.equal(1);
+    expect(statements.length).to.equal(2);
+    expect(reg.findIssues().filter(i => ["check_syntax", "parser_error"].includes(i.getKey()))).to.deep.equal([]);
+    expect(isWrite(`WRITE (\n**) c.`)).to.not.include(true);
+  });
+
+  it("two stars are still the operator", () => {
+    const {reg, statements} = run(`i = 2 ** 3.\ni = i **\n 2.\nWRITE |{ 2 ** 3 }|.`);
+    expect(statements[0].get()).to.be.instanceof(Statements.Move);
+    expect(statements[1].get()).to.be.instanceof(Statements.Move);
+    expect(statements[2].get()).to.be.instanceof(Statements.Write);
+    expect(reg.findIssues().filter(i => ["check_syntax", "parser_error"].includes(i.getKey()))).to.deep.equal([]);
   });
 
   it("the names are used", () => {

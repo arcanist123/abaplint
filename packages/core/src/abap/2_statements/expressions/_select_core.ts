@@ -10,6 +10,23 @@ import {SQLIntoStructure} from "./sql_into_structure";
 import {SQLOffset} from "./sql_offset";
 import {SQLUpTo} from "./sql_up_to";
 
+/** each clause at most once, in any order */
+function anyOrder(clauses: readonly IStatementRunnable[]): IStatementRunnable {
+  return optPrio(clauses.length === 1 ? clauses[0] : per(clauses[0], clauses[1], ...clauses.slice(2)));
+}
+
+/** BYPASSING BUFFER and CONNECTION, and the other clauses that can be between them, such as UP TO */
+function bufferAndConnection(...others: IStatementRunnable[]): IStatementRunnable {
+  return anyOrder([new SQLBypassingBuffer(), verNotLang(LanguageVersion.KeyUser, DatabaseConnection), ...others]);
+}
+
+/** Behind the target of a trailing INTO there is either OPTIONS or the obsolete additions, PRIVILEGED ACCESS is the first of them.
+ * The other clauses, such as UP TO, are in front of OPTIONS, or in any order with BYPASSING BUFFER and CONNECTION */
+export function additionsBehindInto(...others: IStatementRunnable[]): IStatementRunnable {
+  const options = others.length === 0 ? new SQLOptions() : seq(anyOrder(others), SQLOptions);
+  return altPrio(options, seq(optPrio(ver(Release.v758, SQLPrivilegedAccess)), bufferAndConnection(...others)));
+}
+
 /** allowForUpdate: FOR UPDATE [NOWAIT] is possible at the end, it is either there or directly behind SINGLE */
 export function buildSelectSingleCore(allowInto = false, allowForUpdate = false): IStatementRunnable {
   const where = seq("WHERE", SQLCond);
@@ -33,24 +50,22 @@ export function buildSelectSingleCore(allowInto = false, allowForUpdate = false)
     return seq(fieldList, singleBody);
   }
 
-  // behind the target there is either OPTIONS or the obsolete additions, PRIVILEGED ACCESS is the first of them
-  const bufferAndConnection = per(SQLBypassingBuffer, verNotLang(LanguageVersion.KeyUser, DatabaseConnection));
-  const obsoleteAdditions = seq(optPrio(privileged), optPrio(bufferAndConnection));
-  const trailingInto = seq(intoSingle, altPrio(SQLOptions, obsoleteAdditions));
+  const trailingInto = seq(intoSingle, additionsBehindInto());
 
   const afterWhere = seq(groupHaving, trailingOpts, optPrio(trailingInto));
   let whereAndInto = seq(whereClause, afterWhere);
   if (allowForUpdate) {
     // needs WHERE and a trailing INTO, and excludes GROUP BY and HAVING. Only OPTIONS can follow
     const forUpdate = ver(Release.v757, verNotLang(LanguageVersion.KeyUser, seq("FOR UPDATE", optPrio("NOWAIT"))));
-    const intoForUpdate = seq(optPrio(SQLHints), intoSingle, obsoleteAdditions, forUpdate, optPrio(SQLOptions));
+    const intoForUpdate = seq(optPrio(SQLHints), intoSingle, optPrio(privileged), bufferAndConnection(), forUpdate, optPrio(SQLOptions));
     whereAndInto = altPrio(seq(where, altPrio(intoForUpdate, afterWhere)), afterWhere);
   }
 
   // INTO directly behind FROM: the other clauses can follow, or it is a trailing INTO without WHERE
   const afterEarlyInto = altPrio(
-    seq(privileged, optPrio(bufferAndConnection)),
-    seq(bufferAndConnection, whereClause, groupHaving, optPrio(SQLHints), optPrio(SQLOptions)),
+    seq(privileged, bufferAndConnection()),
+    seq(per(SQLBypassingBuffer, verNotLang(LanguageVersion.KeyUser, DatabaseConnection)),
+        whereClause, groupHaving, optPrio(SQLHints), optPrio(SQLOptions)),
     seq(whereClause, groupHaving, trailingOpts));
 
   const singleAfterFrom = seq(
@@ -98,37 +113,35 @@ export function buildSelectCore(allowInto = false, allowOrderBy = true): IStatem
     );
   }
 
-  const fromPackSize = seq(optPrio(SQLPackageSize), optPrio(SQLUpTo), byp, conn, byp, optPrio(SQLUpTo));
+  const upTo = new SQLUpTo();
+  const packageSize = new SQLPackageSize();
+  // in front of WHERE these can be at any position, PACKAGE SIZE only behind the target if that is a table
+  const early = bufferAndConnection(upTo, packageSize);
 
-  // after a trailing INTO, UP TO and OFFSET can be in either order
-  const upToOffset = altPrio(seq(offset, byp, SQLUpTo),
-                             seq(optPrio(SQLUpTo), byp, optPrio(offset)));
-  const trailingInto = seq(
-    optPrio(altPrio(
-      seq(intoForPackSize, optPrio(SQLPackageSize), byp, upToOffset, optPrio(SQLOrderBy)),
-      seq(intoSingle, byp, upToOffset),
-    )),
-    optPrio(privileged),
-    optPrio(SQLOptions),
-  );
+  const trailingInto = optPrio(altPrio(
+    seq(intoForPackSize, additionsBehindInto(upTo, offset, packageSize), optPrio(SQLOrderBy)),
+    seq(intoSingle, additionsBehindInto(upTo, offset)),
+  ));
+
+  // INTO directly behind FROM: the other clauses can follow, or it is a trailing INTO without WHERE
+  const tableAdditions = bufferAndConnection(upTo, offset, packageSize);
+  const singleAdditions = bufferAndConnection(upTo, offset);
+  const clauses = seq(whereClause, groupHaving, ...orderBy, trailingOpts);
 
   const afterFromWithInto = seq(
-    optPrio(SQLFrom), client, byp, fromPackSize,
+    optPrio(SQLFrom), client, early,
     altPrio(
-      seq(intoForPackSize, optPrio(SQLPackageSize), byp, conn,
-          optPrio(SQLUpTo), byp, optPrio(offset), fae, whereClause, groupHaving, ...orderBy, trailingOpts),
-      seq(intoSingle, byp, optPrio(SQLUpTo), byp, fae, optPrio(SQLUpTo), byp,
-          optPrio(offset), whereClause, groupHaving, ...orderBy, trailingOpts),
-      seq(optPrio(sqlFields), fae, whereClause, groupHaving, ...orderBy, trailingOpts, trailingInto),
+      seq(intoForPackSize, altPrio(seq(privileged, tableAdditions),
+                                   seq(tableAdditions, fae, clauses))),
+      seq(intoSingle, altPrio(seq(privileged, singleAdditions),
+                              seq(singleAdditions, fae, clauses))),
+      seq(optPrio(sqlFields), fae, clauses, trailingInto),
     ),
   );
 
-  const selectTableIntoThenFrom = seq(intoForPackSize, optPrio(SQLPackageSize));
-  const selectOtherIntoThenFrom = intoSingle;
+  const intoThenFrom = altPrio(seq(intoForPackSize, early), seq(intoSingle, bufferAndConnection(upTo)));
 
-  const nonSingleBody = seq(optPrio("DISTINCT"), fieldList, optPrio(SQLUpTo), byp,
-                            optPrio(altPrio(selectTableIntoThenFrom, selectOtherIntoThenFrom)),
-                            optPrio(SQLUpTo), byp, conn, afterFromWithInto);
+  const nonSingleBody = seq(optPrio("DISTINCT"), fieldList, early, optPrio(intoThenFrom), afterFromWithInto);
 
   return altPrio(
     seq("SINGLE", buildSelectSingleCore(true)),

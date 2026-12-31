@@ -20,9 +20,11 @@ export class SQLPathSegment extends Expression {
     const filter = ver(Release.v751, seq(
       tok(BracketLeftW),
       joinTag,
-      optPrio(SQLPathCardinality),
-      optPrio(SQLPathJoinType),
-      optPrio(seq(optPrio("WHERE"), SQLCond)),
+      altPrio(
+        // WHERE is mandatory behind the cardinality in parentheses
+        seq(SQLPathCardinality, optPrio(SQLPathJoinType), optPrio(seq("WHERE", SQLCond))),
+        seq(optPrio(SQLPathJoinType), optPrio(seq(optPrio("WHERE"), SQLCond))),
+      ),
       altPrio(tok(WBracketRightW), tok(WBracketRight)),
     ));
     const params = ver(Release.v751, SQLCDSParameters);

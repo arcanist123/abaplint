@@ -9,6 +9,7 @@ import {AnyType, DataReference, GenericObjectReferenceType} from "../abap/types/
 import {IObjectAndToken} from "../_iddic_references";
 import {LanguageVersion} from "../version";
 import {IAllowedNaming} from "./_iobject";
+import type {DataElement} from "./data_element";
 
 export enum EnhancementCategory {
   NotClassified = "0",
@@ -153,13 +154,18 @@ export class Table extends AbstractObject {
     if (first === undefined) {
       return undefined;
     }
-    const field = this.getFields()?.find(d => d.FIELDNAME.toUpperCase() === first.toUpperCase());
-    if (field?.DATATYPE === "CLNT"
-        || field?.ROLLNAME?.toUpperCase() === "MANDT"
-        || ["MANDT", "CLIENT"].includes(first.toUpperCase())) {
-      return first;
+    const {datatype} = this.findFirstDatatype(reg, true);
+    if (datatype === undefined) {
+      // the type is not known, go by the flag or the name
+      return this.parsedData?.clientDependent === true || ["MANDT", "CLIENT"].includes(first.toUpperCase()) ? first : undefined;
     }
-    return undefined;
+    return datatype === "CLNT" ? first : undefined;
+  }
+
+  /** like getClientField(), but also returns the first key field if it is not known whether it is a client field */
+  public getPossibleClientField(reg: IRegistryLookup): string | undefined {
+    const {datatype} = this.findFirstDatatype(reg, true);
+    return datatype === undefined || datatype === "CLNT" ? this.listKeys(reg)[0] : undefined;
   }
 
   /** true if client dependent: CLIDEP set or the first key field has type CLNT, false if the type of the first key
@@ -171,17 +177,11 @@ export class Table extends AbstractObject {
     if (this.parsedData?.clientDependent === true) {
       return true;
     }
-    const first = this.listKeys(reg)[0];
-    if (first === undefined) {
+    const {datatype, skipped} = this.findFirstDatatype(reg, true);
+    if (datatype === undefined || skipped === true) {
       return undefined;
     }
-    const field = this.getFields()?.find(d => d.FIELDNAME.toUpperCase() === first.toUpperCase());
-    if (field?.DATATYPE !== undefined) {
-      return field.DATATYPE === "CLNT";
-    } else if (field?.ROLLNAME?.toUpperCase() === "MANDT") {
-      return true;
-    }
-    return undefined;
+    return datatype === "CLNT";
   }
 
   public parseType(reg: IRegistryLookup): AbstractType {
@@ -418,6 +418,43 @@ export class Table extends AbstractObject {
   }
 
 ///////////////
+
+  /** the dictionary type of the first field, or of the first key field, also if it is in an included structure.
+   * "datatype" is undefined if not known, "skipped" is set if there is an include before the field that cannot be resolved */
+  private findFirstDatatype(reg: IRegistryLookup, onlyKeys: boolean): {datatype: string | undefined, skipped: boolean} {
+    let skipped = false;
+    for (const field of this.getFields() || []) {
+      if (onlyKeys === true && field.KEYFLAG !== "X") {
+        continue;
+      } else if (field.FIELDNAME !== ".INCLUDE" && field.FIELDNAME.startsWith(".INCLU-") === false) {
+        return {datatype: this.findDatatype(reg, field), skipped};
+      }
+
+      const lookup = new DDIC(reg).lookupTableOrView(field.PRECFIELD);
+      const type = lookup.type instanceof TypedIdentifier ? lookup.type.getType() : lookup.type;
+      if (!(type instanceof Types.StructureType)) {
+        skipped = true;
+        continue;
+      } else if (!(lookup.object instanceof Table)) {
+        return {datatype: undefined, skipped};
+      }
+      const included = lookup.object.findFirstDatatype(reg, false);
+      return {datatype: included.datatype, skipped: skipped || included.skipped};
+    }
+    return {datatype: undefined, skipped};
+  }
+
+  private findDatatype(reg: IRegistryLookup, field: TableField): string | undefined {
+    if (field.DATATYPE !== undefined && field.DATATYPE !== "") {
+      return field.DATATYPE;
+    } else if (field.ROLLNAME === undefined || (field.COMPTYPE !== undefined && field.COMPTYPE !== "E")) {
+      return undefined;
+    }
+    const dtel = reg.getObject("DTEL", field.ROLLNAME) as DataElement | undefined;
+    // an empty tag in the XML gives an empty string
+    const datatype = dtel?.getDataType(reg) || undefined;
+    return datatype === undefined && field.ROLLNAME.toUpperCase() === "MANDT" ? "CLNT" : datatype;
+  }
 
   private keyFieldsNotFirst(): boolean {
     let seenNonKey = false;

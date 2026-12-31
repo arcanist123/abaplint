@@ -7,6 +7,7 @@ import {CheckSyntaxKey, SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {VoidType} from "../../types/basic";
 import {Let} from "./let";
+import {inferredType} from "./_substring";
 import {Throw} from "./throw";
 import {resultLets, runResult} from "../_result_let";
 import {isConstant} from "../_constant_operand";
@@ -48,7 +49,7 @@ export class SwitchBody {
       checkParenthesizedOperand(s, input);
     }
     const then = thenSource;
-    const type = runResult(then, lets, input, () => Source.runSyntax(then, input, targetType));
+    const type = runResult(then, lets, input, () => inferredType(Source.runSyntax(then, input, targetType), then));
 
     const operand = node.findDirectExpression(Expressions.Source);
     for (const s of node.findDirectExpressions(Expressions.Source)) {

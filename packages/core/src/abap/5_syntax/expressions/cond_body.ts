@@ -5,6 +5,7 @@ import {checkParenthesizedOperand} from "../_parenthesized_operand";
 import {Let} from "./let";
 import {Throw} from "./throw";
 import {Cond} from "./cond";
+import {inferredType} from "./_substring";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {RaiseMessage} from "../_raise_message";
 import {SyntaxInput} from "../_syntax_input";
@@ -52,7 +53,7 @@ export class CondBody {
     for (const s of node.findDirectExpressions(Expressions.Source)) {
       runResult(s, lets, input, () => {
         if (type === undefined) {
-          type = Source.runSyntax(s, input, targetType);
+          type = inferredType(Source.runSyntax(s, input, targetType), s);
         } else {
           Source.runSyntax(s, input, targetType ?? type);
         }

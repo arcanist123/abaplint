@@ -5,7 +5,7 @@ import {Target} from "../expressions/target";
 import {StatementSyntax} from "../_statement_syntax";
 import {Dynamic} from "../expressions/dynamic";
 import {TypeUtils} from "../_type_utils";
-import {FieldChain} from "../expressions/field_chain";
+import {WriteOffsetLength} from "../expressions/write_offset_length";
 import {ReferenceType} from "../_reference";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {FieldName} from "../expressions/field_name";
@@ -47,8 +47,9 @@ export class Write implements StatementSyntax {
       }
     }
 
-    for (const s of node.findDirectExpression(Expressions.WriteOffsetLength)?.findDirectExpressions(Expressions.SimpleFieldChain2) || []) {
-      FieldChain.runSyntax(s, input, ReferenceType.DataReadReference);
+    const offsetLength = node.findDirectExpression(Expressions.WriteOffsetLength);
+    if (offsetLength) {
+      WriteOffsetLength.runSyntax(offsetLength, input);
     }
 
     for (const s of Dynamic.findOutsideTableExpressions(node)) {

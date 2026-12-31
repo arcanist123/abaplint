@@ -281,4 +281,5 @@ export * from "./value_body_lines";
 export * from "./value_body";
 export * from "./value";
 export * from "./with_name";
+export * from "./write_new_line_position";
 export * from "./write_offset_length";

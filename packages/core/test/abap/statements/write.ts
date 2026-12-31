@@ -65,6 +65,8 @@ const tests = [
   "WRITE AT /20 moo.",
   "write (*) l_line2.",
   "WRITE AT /pos foo.",
+  "WRITE AT num->*(5) foo.",
+  "WRITE AT /ref->*-n(ref->*-n) foo.",
   "WRITE AT <baubles_memory>-position_x(1) 'hello'.",
   "WRITE AT ls_output-field(ls_len-outputlen) <l_fs> NO-GAP.",
   "WRITE AT lv_position_x(1) 'o' COLOR COL_TOTAL INTENSIFIED ON INVERSE OFF FRAMES OFF.",

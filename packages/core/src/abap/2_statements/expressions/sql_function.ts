@@ -5,6 +5,7 @@ import {IStatementRunnable} from "../statement_runnable";
 import {Integer} from "./integer";
 import {SQLFunctionInput} from "./sql_function_input";
 import {SQLCase} from "./sql_case";
+import {SQLTypedLiteral} from "./sql_typed_literal";
 import {SimpleSource3} from "./simple_source3";
 import {Constant} from "./constant";
 import {SQLReplaceRegexpr} from "./sql_replace_regexpr";
@@ -356,7 +357,7 @@ export class SQLFunction extends Expression {
 
     // length and decimals, a numeric literal or a host constant
     const lengthParen = seq(tok(ParenLeftW), SimpleSource3, altPrio(tok(WParenRightW), tok(WParenRight)));
-    const castLength = altPrio(Integer, seq(altPrio(tok(WAt), tok(At)), altPrio(SimpleSource3, lengthParen)));
+    const castLength = altPrio(Integer, SQLTypedLiteral, seq(altPrio(tok(WAt), tok(At)), altPrio(SimpleSource3, lengthParen)));
     const optLength = optPrio(seq(tok(ParenLeftW), castLength, tok(WParenRightW)));
     const castTypes = altPrio(
       seq(altPrio("CHAR", "NUMC", "SSTRING", "UNIT"), optLength),

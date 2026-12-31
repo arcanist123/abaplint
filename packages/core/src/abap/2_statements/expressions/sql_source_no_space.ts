@@ -3,6 +3,7 @@ import {Release} from "../../../version";
 import {ParenLeftW, WParenRightW, At} from "../../1_lexer/tokens";
 import {SQLAliasField, Source, SimpleSource3} from ".";
 import {IStatementRunnable} from "../statement_runnable";
+import {SQLTypedLiteral} from "./sql_typed_literal";
 
 export class SQLSourceNoSpace extends Expression {
   public getRunnable(): IStatementRunnable {
@@ -10,6 +11,6 @@ export class SQLSourceNoSpace extends Expression {
 
     const at = ver(Release.v740sp05, seq(tok(At), altPrio(SimpleSource3, paren)), {also: AlsoIn.OpenABAP});
 
-    return alt(SQLAliasField, SimpleSource3, at);
+    return altPrio(SQLTypedLiteral, alt(SQLAliasField, SimpleSource3, at));
   }
 }

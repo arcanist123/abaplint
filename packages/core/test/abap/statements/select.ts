@@ -2249,6 +2249,65 @@ statementType([
   "SELECT zcol FROM ztab WHERE zc = STRING`abc` INTO TABLE @itab.",
 ], "SELECT typed literals", Statements.Select);
 
+statementType([
+  "SELECT upper( CHAR`a` ) AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT upper( char`a` ) AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT upper( ( CHAR`a` ) ) AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT coalesce( f, CHAR`a` ) AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT concat( CHAR`a`, concat( f, CHAR`` ) ) AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT abs( INT4`1` + n ) AS p, abs( n * INT4`2` ) AS q FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT length( CHAR`a` && f ) AS p, length( f && CHAR`a` ) AS q FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT abs( @sy-tabix + INT4`1` ) AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT dats_add_days( DATS`20240101`, INT4`1` ) AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT dats_to_datn( dats = DATS`20240101` ) AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT unit_conversion( quantity = QUAN`5`, source_unit = UNIT`KG`, target_unit = UNIT`G` ) AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT CAST( UNIT`KG` AS UNIT ) AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT CAST( CHAR`a` && 'b' AS CHAR( INT4`5` ) ) AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT MAX( INT4`5` ) AS p, COUNT( DISTINCT CHAR`a` ) AS q, AVG( INT4`5` AS DEC( 10,2 ) ) AS r FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT STRING_AGG( f, CHAR`,` ) AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT SUM( INT4`1` ) OVER( PARTITION BY f ) AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT MAX( n ) OVER( PARTITION BY CHAR`a` ORDER BY f ) AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT LEAD( f, INT4`1`, CHAR`a` ) OVER( ORDER BY f ) AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT CASE WHEN n = 1 THEN CHAR`a` ELSE CHAR`b` END AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT CASE WHEN n = 1 THEN ( CHAR`a` ) ELSE ( CHAR`b` ) END AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT CASE WHEN n = 1 THEN CHAR`a` && f ELSE 'a' END AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT CASE WHEN n = 1 THEN n + INT4`1` ELSE - INT4`1` END AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT CASE WHEN n = 1 THEN CASE f WHEN CHAR`a` THEN CHAR`b` END ELSE CHAR`c` END AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT CASE f WHEN CHAR`a` THEN 1 WHEN 'b' THEN INT4`2` END AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT CASE CHAR`a` WHEN CHAR`a` THEN 1 END AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT CASE WHEN CHAR`a` = CHAR`a` THEN 1 END AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT f FROM ztab WHERE f = upper( CHAR`a` ) INTO TABLE @DATA(tab).",
+  "SELECT f FROM ztab WHERE upper( CHAR`a` ) = ztab~f INTO TABLE @DATA(tab).",
+  "SELECT f FROM ztab WHERE CHAR`a` = ztab~f INTO TABLE @DATA(tab).",
+  "SELECT f FROM ztab WHERE f IN ( CHAR`a`, CHAR`b` ) AND f IN ( 'a',CHAR`b` ) INTO TABLE @DATA(tab).",
+  "SELECT f FROM ztab WHERE CHAR`a` IN ( 'a', CHAR`b` ) INTO TABLE @DATA(tab).",
+  "SELECT f FROM ztab WHERE CHAR`a` BETWEEN 'a' AND CHAR`b` INTO TABLE @DATA(tab).",
+  "SELECT f FROM ztab WHERE CHAR`a` LIKE 'a%' INTO TABLE @DATA(tab).",
+  "SELECT f FROM ztab WHERE f LIKE CHAR`a#%` ESCAPE CHAR`#` INTO TABLE @DATA(tab).",
+  "SELECT f FROM ztab WHERE CHAR`a` IS NOT NULL INTO TABLE @DATA(tab).",
+  "SELECT f FROM ztab WHERE CHAR`a` && f = 'ab' AND f && CHAR`a` = 'ab' INTO TABLE @DATA(tab).",
+  "SELECT f FROM ztab WHERE n + INT4`1` > 5 AND INT4`1` + n > 5 INTO TABLE @DATA(tab).",
+  "SELECT f FROM ztab WHERE CASE f WHEN CHAR`a` THEN INT4`1` END = 1 INTO TABLE @DATA(tab).",
+  "SELECT f FROM ztab GROUP BY f HAVING INT4`1` < MAX( n ) AND MAX( INT4`5` ) > INT4`1` INTO TABLE @DATA(tab).",
+  "SELECT a~f FROM ztab AS a INNER JOIN ztab AS b ON a~f = b~f AND upper( CHAR`a` ) = b~f INTO TABLE @DATA(tab).",
+  "SELECT concat( CHAR`a`, f ) AS p FROM ztab GROUP BY concat( CHAR`a`, f ) INTO TABLE @DATA(tab).",
+  "SELECT f FROM ztab ORDER BY concat( CHAR`a`, f ) INTO TABLE @DATA(tab).",
+  "SELECT f FROM ztab UNION SELECT upper( CHAR`a` ) AS f FROM ztab INTO TABLE @DATA(tab).",
+], "SELECT, typed literals as operands of functions, aggregates, CASE and comparisons", Statements.Select);
+
+statementType([
+  "SELECT upper( char ) AS p, abs( int4 ) AS q, MAX( unit ) AS r, CAST( lang AS CHAR ) AS s FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT CASE char WHEN 'a' THEN unit ELSE lang END AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT CASE WHEN char = `a` THEN char && 'b' END AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT char FROM ztab WHERE char = `a` AND unit LIKE `b` AND int4 + int8 > 1 AND lang IN (`a`,`b`) INTO TABLE @DATA(tab).",
+], "SELECT, columns with the name of a dictionary type", Statements.Select);
+
+statementExpectFail([
+  "SELECT upper( CHAR'a' ) AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT CASE WHEN n = 1 THEN CHAR'a' END AS p FROM ztab INTO TABLE @DATA(tab).",
+  "SELECT upper( ACCP`202401` ) AS p FROM ztab INTO TABLE @DATA(tab).",
+], "SELECT, no typed literals");
+
 // https://github.com/abaplint/abaplint/issues/3376
 statementType([
   `SELECT FROM dbdtab AS t1

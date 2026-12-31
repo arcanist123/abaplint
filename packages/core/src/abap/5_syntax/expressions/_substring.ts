@@ -37,27 +37,71 @@ export function offsetLengthType(context: AbstractType | undefined, node: Expres
 }
 
 // The type a data object gets which is declared from the source, "DATA(x) = source", or the # of a constructor expression.
-// A substring behind a method call or a CAST, "method( )-comp+1(2)", gives the type of the whole field, not of the
-// substring, unlike a substring of a data object, "ref->comp+1(2)". "type" is the type of the source, whose syntax has run
+// A substring behind a method call, a CAST or a table expression, "method( )-comp+1(2)" or "itab[ 1 ]-comp+1(2)", gives the
+// type of the whole field, not of the substring, unlike a substring of a data object, "ref->comp+1(2)".
+// "type" is the type of the source, whose syntax has run
 export function inferredType<T extends AbstractType | undefined>(type: T, source: ExpressionNode | undefined): T | AbstractType {
-  const first = source?.getFirstChild()?.get();
-  if (source === undefined || type instanceof VoidType
-      || !(first instanceof Expressions.MethodCallChain || first instanceof Expressions.Cast)
-      || source.findDirectExpression(Expressions.Source) !== undefined) {
+  const operand = operandOfValue(source) ?? source;
+  const first = operand?.getFirstChild();
+  if (first instanceof ExpressionNode
+      && first.get() instanceof Expressions.FieldChain
+      && first.findDirectExpression(Expressions.TableExpression) !== undefined) {
+    return wholeFieldType(type, operand, directSubstring(first));
+  } else if (operand !== undefined
+      && (first?.get() instanceof Expressions.MethodCallChain || first?.get() instanceof Expressions.Cast)) {
+    return wholeFieldType(type, operand, substringBehindCall(operand));
+  }
+  return type;
+}
+
+// The type of a group key, "GROUP BY source". Only a substring behind a method call gives the type of the whole field here,
+// behind a CAST, a NEW or a table expression it is the type of the substring, unlike in inferredType
+export function inferredGroupKeyType<T extends AbstractType | undefined>(type: T, source: ExpressionNode | undefined): T | AbstractType {
+  // "CAST ty( ref )->comp" and "NEW lcl( )->attr" are chains without a method call
+  const first = source?.getFirstChild();
+  if (source !== undefined
+      && first instanceof ExpressionNode
+      && first.get() instanceof Expressions.MethodCallChain
+      && first.findDirectExpression(Expressions.MethodCall) !== undefined) {
+    return wholeFieldType(type, source, substringBehindCall(source));
+  }
+  return type;
+}
+
+function wholeFieldType<T extends AbstractType | undefined>(type: T, source: ExpressionNode | undefined,
+                                                            substring: Substring): T | AbstractType {
+  // a source inside of the source is the next operand of a calculation
+  if (type instanceof VoidType || source?.findDirectExpression(Expressions.Source) !== undefined) {
     return type;
   }
-  const {offset, length} = substringBehindCall(source);
-  return wholeFields.get((offset ?? length)!) ?? type;
+  return wholeFields.get((substring.offset ?? substring.length)!) ?? type;
+}
+
+// the operand which gives # its type in "VALUE #( itab[ 1 ]-comp OPTIONAL )" and "VALUE #( itab[ 1 ]-comp DEFAULT foo )"
+function operandOfValue(source: ExpressionNode | undefined): ExpressionNode | undefined {
+  if (source?.findDirectExpression(Expressions.TypeNameOrInfer)?.concatTokens() !== "#"
+      || source.findDirectExpression(Expressions.Source) !== undefined) {
+    return undefined;
+  }
+  return source.findDirectExpression(Expressions.ValueBody)?.findDirectExpression(Expressions.Source);
+}
+
+type Substring = {offset?: ExpressionNode, length?: ExpressionNode};
+
+function directSubstring(node: ExpressionNode | undefined): Substring {
+  return {
+    offset: node?.findDirectExpression(Expressions.FieldOffset),
+    length: node?.findDirectExpression(Expressions.FieldLength),
+  };
 }
 
 // the offset and the length in a source that starts with a method call or a CAST
-export function substringBehindCall(source: ExpressionNode): {offset?: ExpressionNode, length?: ExpressionNode} {
+export function substringBehindCall(source: ExpressionNode): Substring {
   const chain = source.findDirectExpression(Expressions.ComponentChain) ?? source.findDirectExpression(Expressions.AttributeChain);
   for (const node of [source, chain]) {
-    const offset = node?.findDirectExpression(Expressions.FieldOffset);
-    const length = node?.findDirectExpression(Expressions.FieldLength);
-    if (offset !== undefined || length !== undefined) {
-      return {offset, length};
+    const found = directSubstring(node);
+    if (found.offset !== undefined || found.length !== undefined) {
+      return found;
     }
   }
   return {};

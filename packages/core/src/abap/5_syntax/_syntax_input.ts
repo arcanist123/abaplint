@@ -8,6 +8,9 @@ import {AbstractType} from "../types/basic/_abstract_type";
 
 export const CheckSyntaxKey = "check_syntax";
 
+/** the memory area behind RANGE of ASSIGN, "bytes" is its length from the start of the source on, undefined if not known */
+export type SubstringRange = {bytes?: number};
+
 // note: these typically doesnt change during the traversal
 // so nothing to garbage collect
 export type SyntaxInput = {
@@ -22,6 +25,8 @@ export type SyntaxInput = {
   deferred: (() => void)[],
   /** the chain of an operand with fewer checks of its offset and length, see allowLooseSubstring */
   looseSubstring?: INode,
+  /** the limits for the offset and length of looseSubstring, instead of the ones of the field */
+  substringRange?: SubstringRange,
   /** the statement is inside a LOOP structure */
   inLoop?: boolean,
   /** the statement is inside any loop structure, LOOP, DO, WHILE, SELECT etc. */

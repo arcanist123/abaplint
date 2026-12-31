@@ -57,15 +57,28 @@ export function inferredType<T extends AbstractType | undefined>(type: T, source
 // The type of a group key, "GROUP BY source". Only a substring behind a method call gives the type of the whole field here,
 // behind a CAST, a NEW or a table expression it is the type of the substring, unlike in inferredType
 export function inferredGroupKeyType<T extends AbstractType | undefined>(type: T, source: ExpressionNode | undefined): T | AbstractType {
-  // "CAST ty( ref )->comp" and "NEW lcl( )->attr" are chains without a method call
-  const first = source?.getFirstChild();
-  if (source !== undefined
-      && first instanceof ExpressionNode
-      && first.get() instanceof Expressions.MethodCallChain
-      && first.findDirectExpression(Expressions.MethodCall) !== undefined) {
-    return wholeFieldType(type, source, substringBehindCall(source));
+  return source !== undefined && startsWithMethodCall(source)
+    ? wholeFieldType(type, source, substringBehindCall(source))
+    : type;
+}
+
+// The offset and the length of a source that is a single operand, also the one in "VALUE #( itab[ 1 ]-comp+1(2) OPTIONAL )".
+// None for a calculation, and behind a method call, see inferredGroupKeyType
+export function substringOfOperand(source: ExpressionNode): Substring {
+  const operand = operandOfValue(source) ?? source;
+  if (operand.findDirectExpression(Expressions.Source) !== undefined || startsWithMethodCall(operand)) {
+    return {};
   }
-  return type;
+  const chain = operand.findDirectExpression(Expressions.FieldChain);
+  return chain ? directSubstring(chain) : substringBehindCall(operand);
+}
+
+// "CAST ty( ref )->comp" and "NEW lcl( )->attr" are chains without a method call
+function startsWithMethodCall(source: ExpressionNode): boolean {
+  const first = source.getFirstChild();
+  return first instanceof ExpressionNode
+    && first.get() instanceof Expressions.MethodCallChain
+    && first.findDirectExpression(Expressions.MethodCall) !== undefined;
 }
 
 function wholeFieldType<T extends AbstractType | undefined>(type: T, source: ExpressionNode | undefined,
@@ -212,7 +225,7 @@ function excludesEmptySubstring(context: AbstractType | undefined): boolean {
 }
 
 // true if the offset or the length is given by a variable, a constant counts as static
-function hasVariablePart(chain: readonly INode[], input: SyntaxInput): boolean {
+export function hasVariablePart(chain: readonly INode[], input: SyntaxInput): boolean {
   return chain.some(node => {
     if (!(node instanceof ExpressionNode)
         || !(node.get() instanceof Expressions.FieldOffset || node.get() instanceof Expressions.FieldLength)) {

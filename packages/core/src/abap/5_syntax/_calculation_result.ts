@@ -4,6 +4,7 @@ import {AbstractType} from "../types/basic/_abstract_type";
 import {BuiltIn} from "./_builtin";
 import {BuiltInCall} from "./_builtin_call";
 import {isArithmetic, withoutParentheses} from "./_parenthesized_operand";
+import {runtimeLengthKeyType} from "./_runtime_length";
 import {SyntaxInput} from "./_syntax_input";
 import {inferredGroupKeyType, inferredType} from "./expressions/_substring";
 
@@ -15,7 +16,9 @@ export function declaredType<T extends AbstractType | undefined>(type: T, source
 
 /** The type of a group key, "GROUP BY p * 2 INTO DATA(x)", differs from declaredType for some substrings */
 export function groupKeyType<T extends AbstractType | undefined>(type: T, source: ExpressionNode, input: SyntaxInput): T | AbstractType {
-  return calculatedType(type, source, input) ?? inferredGroupKeyType(type, source);
+  return calculatedType(type, source, input)
+    ?? runtimeLengthKeyType(type, source, input)
+    ?? inferredGroupKeyType(type, source);
 }
 
 /** a packed calculation, or a function like "abs( p )", gives p LENGTH 8 DECIMALS 0, not the type of an operand */

@@ -233,6 +233,7 @@ export * from "./sql_join_source";
 export * from "./sql_offset";
 export * from "./sql_options";
 export * from "./sql_dml_options";
+export * from "./sql_dml_subquery";
 export * from "./sql_mapping_from_entity";
 export * from "./sql_package_size";
 export * from "./sql_order_by";

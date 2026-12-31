@@ -9,6 +9,7 @@ import {SyntaxInput} from "../_syntax_input";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {DatabaseTableSource} from "../expressions/database_table";
 import {checkDatabaseWorkArea} from "../expressions/_check_database_work_area";
+import {SQLSetOpGroup} from "../expressions/sql_set_op_group";
 
 export class ModifyDatabase implements StatementSyntax {
   public runSyntax(node: StatementNode, input: SyntaxInput): void {
@@ -37,6 +38,11 @@ export class ModifyDatabase implements StatementSyntax {
     }
     for (const s of node.findAllExpressions(Expressions.SimpleSource3)) {
       sourceTypes.set(s, Source.runSyntax(s, input));
+    }
+
+    const subquery = node.findDirectExpression(Expressions.SQLDmlSubquery);
+    if (subquery) {
+      SQLSetOpGroup.runSyntax(subquery, input);
     }
 
     checkDatabaseWorkArea(node, dbSource, sourceTypes, input);

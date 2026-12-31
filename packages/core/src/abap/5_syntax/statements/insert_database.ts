@@ -8,6 +8,7 @@ import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {TableType} from "../../types/basic";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {checkDatabaseWorkArea} from "../expressions/_check_database_work_area";
+import {SQLSetOpGroup} from "../expressions/sql_set_op_group";
 
 export class InsertDatabase implements StatementSyntax {
   public runSyntax(node: StatementNode, input: SyntaxInput): void {
@@ -22,6 +23,11 @@ export class InsertDatabase implements StatementSyntax {
 
     for (const d of Dynamic.findOutsideTableExpressions(node)) {
       Dynamic.runSyntax(d, input);
+    }
+
+    const subquery = node.findDirectExpression(Expressions.SQLDmlSubquery);
+    if (subquery) {
+      SQLSetOpGroup.runSyntax(subquery, input);
     }
 
     const dbtab = node.findFirstExpression(Expressions.DatabaseTable);

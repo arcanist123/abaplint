@@ -1,6 +1,7 @@
 import {IStatement} from "./_statement";
-import {seq, opt, alt, per, tok, optPrio, verNotLang} from "../combi";
-import {DatabaseTable, SQLSource, Select, DatabaseConnection, SQLClient, SQLIndicators, SQLMappingFromEntity, SQLDmlOptions} from "../expressions";
+import {seq, opt, alt, per, tok, altPrio, optPrio, verNotLang} from "../combi";
+import {DatabaseTable, SQLSource, Select, DatabaseConnection, SQLClient,
+  SQLIndicators, SQLMappingFromEntity, SQLDmlOptions, SQLDmlSubquery} from "../expressions";
 import {WParenLeftW, WParenRightW} from "../../1_lexer/tokens";
 import {LanguageVersion} from "../../../version";
 import {IStatementRunnable} from "../statement_runnable";
@@ -9,7 +10,8 @@ export class ModifyDatabase implements IStatement {
 
   public getMatcher(): IStatementRunnable {
 
-    const sub = seq(tok(WParenLeftW), Select, tok(WParenRightW));
+    const sub = altPrio(seq(tok(WParenLeftW), Select, tok(WParenRightW)),
+                        seq(tok(WParenLeftW), SQLDmlSubquery, tok(WParenRightW)));
     const fromTable = seq("FROM", opt("TABLE"), SQLSource, optPrio(SQLIndicators), optPrio(SQLMappingFromEntity));
     const fromSubquery = seq("FROM", sub);
     const from = alt(fromTable, fromSubquery);

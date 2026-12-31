@@ -19,6 +19,7 @@ import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {LanguageVersion} from "../../../version";
 import {IEdit} from "../../../edit_helper";
 import {checkDatabaseFields} from "./_check_database_fields";
+import {findColumnsInCase} from "./_sql_case_columns";
 import {Table} from "../../../objects/table";
 import {AbstractToken} from "../../1_lexer/tokens/abstract_token";
 import {TypeUtils} from "../_type_utils";
@@ -139,8 +140,9 @@ export class Select {
       }
     }
 
+    const columnsInCase = findColumnsInCase(node, dbSources, input);
     for (const s of node.findAllExpressions(Expressions.SQLCompare)) {
-      SQLCompare.runSyntax(s, input, dbSources);
+      SQLCompare.runSyntax(s, input, dbSources, columnsInCase);
     }
 
     // "GROUP BY (name)", "CLIENT SPECIFIED (name)" and "CONNECTION (name)"
@@ -179,7 +181,7 @@ export class Select {
     }
 
     if (this.isStrictMode(node, input)) {
-      this.strictModeChecks(node, input);
+      this.strictModeChecks(node, input, columnsInCase);
     }
 
     // only pop the scope pushed by this SELECT, a subquery must not close the FOR ALL ENTRIES scope of the outer SELECT
@@ -389,12 +391,14 @@ export class Select {
     return false;
   }
 
-  private static strictModeChecks(node: ExpressionNode, input: SyntaxInput) {
+  private static strictModeChecks(node: ExpressionNode, input: SyntaxInput, columnsInCase: ReadonlySet<ExpressionNode>) {
 
     const sources = node.findAllExpressions(Expressions.SQLSource);
     for (const source of sources) {
       const first = source.getFirstChild();
-      if (first?.get() instanceof Expressions.SQLAliasField) {
+      if (first?.get() instanceof Expressions.SQLAliasField
+          || first?.get() instanceof Expressions.SQLTypedLiteral
+          || columnsInCase.has(first as ExpressionNode)) {
         continue;
       } else if (first?.getFirstToken().getStr() === "@") {
         continue;

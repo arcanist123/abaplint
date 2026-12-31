@@ -12,6 +12,7 @@ import {SyntaxInput} from "../_syntax_input";
 import {checkDatabaseFields} from "../expressions/_check_database_fields";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {DatabaseTableSource} from "../expressions/database_table";
+import {findColumnsInCase} from "../expressions/_sql_case_columns";
 import {checkDatabaseWorkArea} from "../expressions/_check_database_work_area";
 
 export class UpdateDatabase implements StatementSyntax {
@@ -49,8 +50,11 @@ export class UpdateDatabase implements StatementSyntax {
     for (const s of node.findAllExpressions(Expressions.Source)) {
       sourceTypes.set(s, Source.runSyntax(s, input));
     }
+    const columnsInCase = findColumnsInCase(node, [dbSource], input);
     for (const s of node.findAllExpressions(Expressions.SimpleSource3)) {
-      sourceTypes.set(s, Source.runSyntax(s, input));
+      if (columnsInCase.has(s) === false) {
+        sourceTypes.set(s, Source.runSyntax(s, input));
+      }
     }
 
     for (const d of Dynamic.findOutsideTableExpressions(node)) {

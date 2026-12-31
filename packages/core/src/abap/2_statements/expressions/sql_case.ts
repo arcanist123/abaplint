@@ -1,6 +1,6 @@
-import {SimpleFieldChain2, SQLAggregation, SQLFunction, SQLPathForColumn} from ".";
+import {SimpleFieldChain2, SimpleSource3, Source, SQLAggregation, SQLFunction, SQLPathForColumn, SQLTypedLiteral} from ".";
 import {Release} from "../../../version";
-import {DashW, WAt, WDash, WDashW, WParenLeftW, WParenRightW} from "../../1_lexer/tokens";
+import {DashW, ParenLeftW, WAt, WDash, WDashW, WParenLeftW, WParenRightW, WPlusW} from "../../1_lexer/tokens";
 import {Expression, ver, seq, tok, optPrio, opt, altPrio, starPrio, plusPrio, AlsoIn} from "../combi";
 import {IStatementRunnable} from "../statement_runnable";
 import {Constant} from "./constant";
@@ -12,6 +12,9 @@ export class SQLCase extends Expression {
   public getRunnable(): IStatementRunnable {
     const abap = seq(tok(WAt), SimpleFieldChain2);
 
+    const hostParen = seq(tok(ParenLeftW), Source, tok(WParenRightW));
+    const host = seq(tok(WAt), altPrio(SimpleSource3, hostParen));
+
     const field = altPrio(SQLAggregation,
                           SQLCase,
                           SQLFunction,
@@ -21,7 +24,10 @@ export class SQLCase extends Expression {
     // a "-" without blanks is part of a name, "@sy-uname", and not a subtraction
     const operator = altPrio("+", tok(WDashW), tok(WDash), tok(DashW), "*", "/", "&&");
     const {paren, minusOrParen} = SQLField.buildCalculation();
-    const sub = seq(operator, altPrio(paren, field));
+    // a blank is needed in front of a host variable, "n -@i" is not possible
+    const operatorW = altPrio(tok(WPlusW), tok(WDashW), "*", "/", "&&");
+    const sub = altPrio(seq(operatorW, altPrio(host, SQLTypedLiteral)),
+                        seq(operator, altPrio(paren, field)));
 
     const source = altPrio(SQLCase, SQLAggregation, SQLFunction, SQLFieldName, SQLSource, Constant);
     // everything else in parentheses is left to "paren", else a nested CASE with an error is tried twice per level

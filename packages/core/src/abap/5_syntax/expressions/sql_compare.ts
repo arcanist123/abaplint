@@ -16,7 +16,8 @@ import {SQLSource} from "./sql_source";
 
 export class SQLCompare {
 
-  public static runSyntax(node: ExpressionNode | StatementNode, input: SyntaxInput, tables: DatabaseTableSource[]): void {
+  public static runSyntax(node: ExpressionNode | StatementNode, input: SyntaxInput, tables: DatabaseTableSource[],
+                          columnsInCase: ReadonlySet<ExpressionNode>): void {
 
     let sourceType: AbstractType | undefined;
     let token: AbstractToken | undefined;
@@ -39,6 +40,9 @@ export class SQLCompare {
     }
 
     for (const s of node.findDirectExpressions(Expressions.SQLSource)) {
+      if (columnsInCase.has(s.getFirstChild() as ExpressionNode)) {
+        continue;
+      }
       for (const child of s.getChildren()) {
         if (child instanceof ExpressionNode) {
           token = child.getFirstToken();

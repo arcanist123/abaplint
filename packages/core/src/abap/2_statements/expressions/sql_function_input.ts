@@ -5,6 +5,7 @@ import {Expression, ver, seq, tok, altPrio, starPrio, AlsoIn} from "../combi";
 import {IStatementRunnable} from "../statement_runnable";
 import {SQLAliasField} from "./sql_alias_field";
 import {SQLFieldName} from "./sql_field_name";
+import {SQLPathForColumn} from "./sql_path_for_column";
 import {SimpleSource3} from "./simple_source3";
 import {Source} from "./source";
 import {SQLAggregation} from "./sql_aggregation";
@@ -17,7 +18,7 @@ export class SQLFunctionInput extends Expression {
     const at = ver(Release.v740sp05, seq(tok(WAt), altPrio(SimpleSource3, hostParen)), {also: AlsoIn.OpenABAP});
     const parenInput = seq("(", SQLFunctionInput, ")");
 
-    const column = altPrio(parenInput, SQLCase, SQLFunction, SQLAggregation, SQLFieldName, SQLAliasField, Constant);
+    const column = altPrio(parenInput, SQLCase, SQLFunction, SQLAggregation, SQLPathForColumn, SQLFieldName, SQLAliasField, Constant);
     const param = altPrio(column, at);
 
     const operator = altPrio("+", "-", "*", "/", "&&");

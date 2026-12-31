@@ -29,14 +29,14 @@ export class SQLCase extends Expression {
     const sub = altPrio(seq(operatorW, altPrio(host, SQLTypedLiteral)),
                         seq(operator, altPrio(paren, field)));
 
-    const source = altPrio(SQLCase, SQLAggregation, SQLFunction, SQLFieldName, SQLSource, Constant);
+    const source = altPrio(SQLCase, SQLAggregation, SQLFunction, SQLPathForColumn, SQLFieldName, SQLSource, Constant);
     // everything else in parentheses is left to "paren", else a nested CASE with an error is tried twice per level
     const parenSource = seq(tok(WParenLeftW), altPrio(SQLFieldName, SQLSource), tok(WParenRightW));
-    const val = altPrio(new SQLCond(true), Constant, abap, minusOrParen);
+    const val = altPrio(new SQLCond(true), SQLPathForColumn, Constant, abap, minusOrParen);
     const result = seq(altPrio(parenSource, seq(optPrio("-"), altPrio(source, paren))), starPrio(sub));
     const when = seq("WHEN", val, "THEN", result);
     const else_ = seq("ELSE", result);
-    const operand = altPrio(SQLFieldName, abap, Constant, minusOrParen);
+    const operand = altPrio(SQLPathForColumn, SQLFieldName, abap, Constant, minusOrParen);
 
     return ver(Release.v740sp05, seq("CASE", opt(operand), plusPrio(when), optPrio(else_), "END"), {also: AlsoIn.OpenABAP});
   }

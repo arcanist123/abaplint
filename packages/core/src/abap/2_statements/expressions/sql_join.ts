@@ -14,7 +14,7 @@ export class SQLJoin extends Expression {
     // "INNER JOIN c JOIN d ON c~k = d~k ON c~k = a~k"
     const nested = starPrio(new SQLJoin());
 
-    const join = seq(joinType, joinTag, new SQLJoinSource(), nested, "ON", SQLCond);
+    const join = seq(joinType, joinTag, new SQLJoinSource(), nested, "ON", new SQLCond(false, true));
 
     const crossJoin = ver(Release.v750, seq("CROSS JOIN", joinTag, new SQLJoinSource()), {also: AlsoIn.OpenABAP});
 

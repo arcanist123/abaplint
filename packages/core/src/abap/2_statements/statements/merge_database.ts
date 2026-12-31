@@ -18,7 +18,7 @@ export class MergeDatabase implements IStatement {
     const tableSource = seq(DatabaseTable, optPrio(seq("AS", SQLAsName)));
     const usingClause = seq("USING", altPrio(subSelect, itabSource, tableSource));
 
-    const onClause = seq("ON", SQLCond);
+    const onClause = seq("ON", new SQLCond(false, true));
 
     const setEntry = seq(SQLFieldName, "=", SQLField);
     const setList = seq(setEntry, starPrio(seq(",", setEntry)));

@@ -15,7 +15,7 @@ import {referenceInto, referenceIntoTarget} from "../_reference_into";
 import {TypeUtils} from "../_type_utils";
 import {booleanFunction} from "../_boolean_function";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
-import {hasRuntimeLength} from "../_substring_parameter";
+import {fitsStructureAtRuntime, hasRuntimeLength} from "../_substring_parameter";
 import {checkFieldSymbolTyping} from "../_typing_check";
 
 export class InsertInternal implements StatementSyntax {
@@ -112,7 +112,7 @@ export class InsertInternal implements StatementSyntax {
         // LINES OF into a table with header line, compare the row types
         error = new TypeUtils(input.scope).isAssignable(sourceType.getRowType(), targetType.getRowType()) === false;
       } else if (new TypeUtils(input.scope).isAssignable(sourceType, targetType) === false) {
-        error = true;
+        error = byKey === true || source === undefined || fitsStructureAtRuntime(source, targetType, input) === false;
       } else if (byKey === true) {
         error = this.isIncompatible(source, sourceType, targetType, input);
       }

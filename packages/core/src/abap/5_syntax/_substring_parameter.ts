@@ -7,6 +7,7 @@ import {AbstractType} from "../types/basic/_abstract_type";
 import {IdentifierMeta} from "../types/_typed_identifier";
 import {characterLikeLength, characterStartLength} from "./_character_start";
 import {isConstantOperand} from "./_constant_operand";
+import {withoutParentheses} from "./_parenthesized_operand";
 import {SyntaxInput} from "./_syntax_input";
 import {TypeUtils} from "./_type_utils";
 import {FieldChain} from "./expressions/field_chain";
@@ -52,16 +53,17 @@ export function findSubstring(node: ExpressionNode, input: SyntaxInput): Substri
 
 /** true for a substring of a field of fixed length whose own length is only known at runtime, "txt+1(len)" or "txt+off", so it
  * cannot be compared statically. The node is a Target, a FieldChain or a Source with nothing but a FieldChain. False for a part of a
- * string or of a generically typed field, and behind a table expression: there the type decides, also with a variable length.
+ * string or of a generically typed field: there the type decides, also with a variable length. The same for a substring behind a
+ * table expression, "tab[ 1 ]-a(len)", unless tableExpression is set.
  * False for a constant too, also if abaplint does not know its number, "txt+1(ref->two)".
  * Call it in the scope of the statement, after the syntax of the node has run */
-export function hasRuntimeLength(node: ExpressionNode, input: SyntaxInput): boolean {
+export function hasRuntimeLength(node: ExpressionNode, input: SyntaxInput, options?: {tableExpression: boolean}): boolean {
   let chain: ExpressionNode | undefined = node;
   if (node.get() instanceof Expressions.Source || node.get() instanceof Expressions.SimpleSource4) {
     chain = node.getChildren().length === 1 ? node.findDirectExpression(Expressions.FieldChain) : undefined;
   }
   if (chain === undefined
-      || chain.findDirectExpression(Expressions.TableExpression) !== undefined
+      || (options?.tableExpression !== true && chain.findDirectExpression(Expressions.TableExpression) !== undefined)
       || hasGenericLength(chain, input)) {
     return false;
   }
@@ -74,6 +76,41 @@ export function hasRuntimeLength(node: ExpressionNode, input: SyntaxInput): bool
   const decisive = length === undefined || FieldLength.isFull(length) ? chain.findDirectExpression(Expressions.FieldOffset) : length;
   const field = decisive?.findDirectExpression(Expressions.SimpleFieldChain2);
   return field !== undefined && isConstantOperand(field, input) === false;
+}
+
+/** true for a flat structure that starts with a character-like component, and a substring of type c whose length is only known at
+ * runtime, "txt+1(len)" or "tab[ 1 ]-a(len)": whether it is longer than the character-like initial part is not known statically.
+ * A substring of type n or x does not fit. The node is as in hasRuntimeLength, call it after the syntax of the node has run */
+export function fitsStructureAtRuntime(node: ExpressionNode, structure: AbstractType | undefined, input: SyntaxInput): boolean {
+  if (!(structure instanceof StructureType)
+      || (characterStartLength(structure) ?? 0) === 0
+      || hasRuntimeLength(node, input, {tableExpression: true}) === false) {
+    return false;
+  }
+  const chain = node.get() instanceof Expressions.Target ? node : node.findDirectExpression(Expressions.FieldChain) ?? node;
+  const field = findSubstring(chain, input)?.field;
+  return field instanceof CharacterType || field instanceof StructureType;
+}
+
+/** An assignment between two data objects, one of them a substring whose length is only known at runtime: the types are not
+ * compared statically, "struct = txt+1(len)", "txt+1(len) = struct". The result of an expression, of a method or of a table
+ * expression has to fit a target of type c, see fitsStructureAtRuntime, and so has the source for a target behind a table expression.
+ * The source is a Source, or a Target for "a = source = b". Call after the syntax of both nodes has run */
+export function isAssignedAtRuntime(source: ExpressionNode, sourceType: AbstractType | undefined, target: ExpressionNode,
+                                    input: SyntaxInput): boolean {
+  const operand = withoutParentheses(source);
+  if (hasRuntimeLength(operand, input, {tableExpression: true})
+      || fitsStructureAtRuntime(target, TypeUtils.withoutHeader(sourceType), input)) {
+    return true;
+  }
+  // "field" or "ref->*"
+  const isDataObject = operand.getChildren()
+    .every(c => c.get() instanceof Expressions.FieldChain || c.get() instanceof Expressions.Dereference);
+  const chain = operand.get() instanceof Expressions.Target ? operand
+    : isDataObject ? operand.findDirectExpression(Expressions.FieldChain) : undefined;
+  return chain !== undefined
+    && chain.findDirectExpression(Expressions.TableExpression) === undefined
+    && hasRuntimeLength(target, input);
 }
 
 /** true if the substring has the type and the length of the parameter, or fits its generic type */

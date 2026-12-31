@@ -1,7 +1,6 @@
 import * as Expressions from "../../2_statements/expressions";
-import {ExpressionNode} from "../../nodes";
-import {CurrentScope} from "../_current_scope";
-import {IStructureComponent, ITableOptions, StructureType, TableKeyType, TableType, UnknownType, VoidType} from "../../types/basic";
+import {ExpressionNode, StatementNode} from "../../nodes";
+import {DataReference, IStructureComponent, ITableOptions, StructureType, TableKeyType, TableType, UnknownType, VoidType} from "../../types/basic";
 import {InlineData} from "./inline_data";
 import {Target} from "./target";
 import {SQLFrom} from "./sql_from";
@@ -22,17 +21,20 @@ import {checkDatabaseFields} from "./_check_database_fields";
 import {Table} from "../../../objects/table";
 import {AbstractToken} from "../../1_lexer/tokens/abstract_token";
 import {TypeUtils} from "../_type_utils";
-import {columns} from "../_character_start";
+import {columns as columnsOf} from "../_character_start";
+import {CommonTableExpressions, findDataSources, nameOfCTE, SQLDataSource} from "../_sql_data_source";
 import {FieldTypeLookup, SQLExpressionType, SQLNode} from "../_sql_expression_type";
 
 type FieldList = {code: string, as: string, expression: ExpressionNode}[];
 /** the type of a field, undefined if it is not known */
 type ColumnTyping = {typeOf: (field: FieldList[number]) => AbstractType | undefined};
-type DatabaseSourceInfo = {source: DatabaseTableSource, name: string, alias: string};
+/** one SELECT, there are several with UNION, INTERSECT and EXCEPT */
+type SelectPart = {fields: FieldList, from: ExpressionNode};
 const isSimple = /^\w+$/;
 
 export class Select {
-  public static runSyntax(node: ExpressionNode, input: SyntaxInput, skipImplicitInto = false, selectLoop = false): void {
+  public static runSyntax(node: ExpressionNode, input: SyntaxInput, skipImplicitInto = false, selectLoop = false,
+                          ctes: CommonTableExpressions = new Map()): void {
     const token = node.getFirstToken();
 
     let from = node.findDirectExpression(Expressions.SQLFrom);
@@ -56,10 +58,14 @@ export class Select {
       return;
     }
 
-    checkDatabaseFields(fields.map(field => field.code), dbSources, input, node.getFirstToken());
+    const sources = findDataSources(from, input, ctes);
+    // the columns are only checked if nothing else is joined to the database table
+    const table = sources.length === 1 && sources[0].isTable ? dbSources : [];
+    checkDatabaseFields(fields.map(field => field.code), table, input, node.getFirstToken());
     this.checkInternalTableColumns(node, from, fields, input);
 
-    const intoExpression = this.handleInto(node, input, fields, dbSources, from);
+    const columns = this.columnTyping([{fields, from}, ...this.findSetOperands(node)], input, ctes);
+    const intoExpression = this.handleInto(node, input, fields, sources, columns);
 
     const fae = node.findDirectExpression(Expressions.SQLForAllEntries);
     if (fae) {
@@ -71,7 +77,7 @@ export class Select {
     for (const t of node.findAllExpressions(Expressions.Target)) {
       targetTypes.set(t, Target.runSyntax(t, input));
     }
-    this.checkStarIntoDeep(node, input, fields, dbSources, targetTypes);
+    this.checkStarIntoDeep(node, input, fields, table, targetTypes);
 
     // check implicit into, the target field is implict equal to the table name
     if (skipImplicitInto === false
@@ -174,7 +180,7 @@ export class Select {
       }
 
       if (fae) {
-        this.checkForAllEntriesOrderBy(orderBy, fields, dbSources, input);
+        this.checkForAllEntriesOrderBy(orderBy, fields, table, input);
       }
     }
 
@@ -225,7 +231,7 @@ export class Select {
       return;
     }
 
-    if (columns(type).length !== columns(dbType).length) {
+    if (columnsOf(type).length !== columnsOf(dbType).length) {
       const message = "The types for the database table and work area (or internal table) \""
         + target.concatTokens() + "\" are not compatible";
       input.issues.push(syntaxIssue(input, target.getFirstToken(), message));
@@ -459,15 +465,14 @@ export class Select {
   private static handleInto(node: ExpressionNode,
                             input: SyntaxInput,
                             fields: FieldList,
-                            dbSources: DatabaseTableSource[],
-                            from: ExpressionNode): ExpressionNode | undefined {
-    const columns = this.columnTyping(node, from, dbSources, input);
+                            sources: SQLDataSource[],
+                            columns: ColumnTyping): ExpressionNode | undefined {
     const intoTable = node.findDirectExpression(Expressions.SQLIntoTable);
     if (intoTable) {
       const inline = intoTable.findFirstExpression(Expressions.InlineData);
       this.checkCorrespondingInline(intoTable, inline, node, input);
       if (inline) {
-        InlineData.runSyntax(inline, input, this.buildTableType(fields, dbSources, input.scope, from, columns));
+        this.declareInline(intoTable, inline, input, this.buildTableType(fields, sources, columns));
       }
       return intoTable;
     }
@@ -477,7 +482,7 @@ export class Select {
       const inlineList = intoStructure.findAllExpressions(Expressions.InlineData);
       this.checkCorrespondingInline(intoStructure, inlineList[0], node, input);
       if (inlineList.length === 1) {
-        InlineData.runSyntax(inlineList[0], input, this.buildStructureType(fields, dbSources, input, columns));
+        this.declareInline(intoStructure, inlineList[0], input, this.buildStructureType(fields, sources, input, columns));
       } else {
         for (const inline of inlineList) {
           // todo, for now these are voided
@@ -509,7 +514,7 @@ export class Select {
             return;
           }
 
-          InlineData.runSyntax(inline, input, columns.typeOf(field) || VoidType.get("SELECT_todo2"));
+          this.declareInline(target, inline, input, columns.typeOf(field) || VoidType.get("SELECT_todo2"));
         }
       }
       return intoList;
@@ -518,114 +523,101 @@ export class Select {
     return undefined;
   }
 
-  private static buildStructureType(fields: FieldList,
-                                    dbSources: DatabaseTableSource[],
-                                    input: SyntaxInput,
-                                    columns: ColumnTyping): AbstractType | undefined {
-    const scope = input.scope;
-    if (fields.length === 1 && dbSources.length === 1) {
-      // COUNT( * ) yields an integer regardless of the (possibly dynamic) table
-      if (/^count\(\s*\*\s*\)$/i.test(fields[0].code)) {
-        return SQLExpressionType.countResultType(scope);
-      }
-      // a host variable or a literal yields its own type regardless of the table
-      const type = columns.typeOf(fields[0]);
-      if (type) {
-        return type;
-      }
-      const dbType = dbSources[0]?.parseType(scope.getRegistry());
-      if (dbType === undefined) {
-        const name = dbSources[0]?.getName() || "buildStructureTypeError";
-        if (scope.getRegistry().inErrorNamespace(name) === true) {
-          return new UnknownType("Select, " + name + " not found");
-        } else {
-          return VoidType.get(dbSources[0]?.getName());
-        }
-      }
-      if (fields[0].code === "*") {
-        return dbType;
-      } else {
-        if (dbType instanceof StructureType) {
-          return VoidType.get("SELECT_todo11");
-        } else {
-          return VoidType.get("SELECT_todo10");
-        }
-      }
-    } else if (dbSources.length === 1) {
-      const dbType = dbSources[0]?.parseType(scope.getRegistry());
-      if (dbType === undefined) {
-        const name = dbSources[0]?.getName() || "buildStructureTypeError";
-        if (scope.getRegistry().inErrorNamespace(name) === true) {
-          return new UnknownType("Select, " + name + " not found");
-        } else {
-          return VoidType.get(dbSources[0]?.getName());
-        }
-      }
-      if (!(dbType instanceof StructureType)) {
-        return VoidType.get("SELECT_todo14");
-      }
-      const components = this.buildComponents(fields, columns);
-      return components ? new StructureType(components) : VoidType.get("SELECT_todo9");
-    } else {
-      return VoidType.get("SELECT_todo13");
-    }
+  /** "NEW @DATA(ref)" declares a reference to a new data object */
+  private static declareInline(into: ExpressionNode, inline: ExpressionNode, input: SyntaxInput, type: AbstractType): void {
+    const target = into.get() instanceof Expressions.SQLTarget ? into : into.findDirectExpression(Expressions.SQLTarget);
+    const isNew = target?.findDirectTokenByText("NEW") !== undefined;
+    InlineData.runSyntax(inline, input, isNew ? new DataReference(type) : type);
   }
 
-  private static buildTableType(fields: FieldList,
-                                dbSources: DatabaseTableSource[],
-                                scope: CurrentScope,
-                                from: ExpressionNode,
-                                columns: ColumnTyping) {
+  private static buildStructureType(fields: FieldList,
+                                    sources: SQLDataSource[],
+                                    input: SyntaxInput,
+                                    columns: ColumnTyping): AbstractType {
+    const scope = input.scope;
+    // COUNT( * ) yields an integer regardless of the (possibly dynamic) table
+    if (fields.length === 1 && /^count\(\s*\*\s*\)$/i.test(fields[0].code)) {
+      return SQLExpressionType.countResultType(scope);
+    }
+
+    // a single column is not a structure
+    const type = fields.length === 1 && this.findStarSources(fields[0], sources) === undefined
+      ? columns.typeOf(fields[0])
+      : this.buildRow(fields, sources, columns);
+    if (type) {
+      return type;
+    }
+
+    const name = sources.length === 1 && sources[0].isTable && sources[0].type === undefined ? sources[0].name : undefined;
+    if (name !== undefined && scope.getRegistry().inErrorNamespace(name) === true) {
+      return new UnknownType("Select, " + name + " not found");
+    }
+    return VoidType.get(name ?? "SELECT_row");
+  }
+
+  private static buildTableType(fields: FieldList, sources: SQLDataSource[], columns: ColumnTyping): AbstractType {
     const tableOptions: ITableOptions = {withHeader: false, keyType: TableKeyType.empty};
 
-    if (dbSources.length > 1) {
-      const sourceInfos = this.buildDatabaseSourceInfos(from, dbSources);
-      if (fields.length === 1 && fields[0].code === "*") {
-        const components: IStructureComponent[] = [];
-        for (const info of sourceInfos) {
-          const type = info.source?.parseType(scope.getRegistry());
-          if (!(type instanceof StructureType)) {
-            return VoidType.get("SELECT_todo3");
-          }
-          components.push({name: info.alias || info.name, type});
-        }
-        return new TableType(new StructureType(components), tableOptions, undefined);
-      }
-
-      return this.buildRowTable(fields, columns, tableOptions) || VoidType.get("SELECT_todo3");
-    } else if (dbSources.length !== 1) {
-      return VoidType.get("SELECT_todo3");
-    }
-
-    if (dbSources[0] === undefined) {
+    if (sources.length === 1 && sources[0].type === undefined) {
       // then its a voided table
       return new TableType(VoidType.get("SELECT_todo4"), tableOptions, undefined);
-    }
-    const dbType = dbSources[0].parseType(scope.getRegistry());
-    if (!(dbType instanceof StructureType)) {
+    } else if (sources.length === 1 && !(sources[0].type instanceof StructureType)) {
       return VoidType.get("SELECT_todo5");
-    }
-
-    if (fields.length === 1 && fields[0].code === "*") {
-      return new TableType(dbType, tableOptions, undefined);
-    }
-
-    return this.buildRowTable(fields, columns, tableOptions) || VoidType.get("SELECT_todo6");
-  }
-
-  private static buildRowTable(fields: FieldList, columns: ColumnTyping, tableOptions: ITableOptions): TableType | undefined {
-    if (fields.length === 1 && this.isUnnamedExpression(fields[0])) {
+    } else if (fields.length === 1 && this.isUnnamedExpression(fields[0])) {
       // the row is not a structure
       return new TableType(columns.typeOf(fields[0]) || VoidType.get("SELECT_expression"), tableOptions, undefined);
     }
-    const components = this.buildComponents(fields, columns);
-    return components ? new TableType(new StructureType(components), tableOptions, undefined) : undefined;
+
+    const row = this.buildRow(fields, sources, columns);
+    return row ? new TableType(row, tableOptions, undefined) : VoidType.get("SELECT_todo6");
   }
 
-  /** an expression with an unknown type is a void component, returns undefined if a name or the type of a field is not known */
-  private static buildComponents(fields: FieldList, columns: ColumnTyping): IStructureComponent[] | undefined {
+  /** the structure for the columns, only "*" or "alias~*" of one source is the row of the source itself */
+  private static buildRow(fields: FieldList, sources: SQLDataSource[], columns: ColumnTyping): AbstractType | undefined {
+    const star = fields.length === 1 ? this.findStarSources(fields[0], sources) : undefined;
+    if (star?.length === 1) {
+      return star[0].type;
+    }
+    const components = this.buildComponents(fields, sources, columns);
+    return components ? new StructureType(components) : undefined;
+  }
+
+  /** the sources all the columns are taken from, "*" or "alias~*", undefined for another field */
+  private static findStarSources(field: FieldList[number], sources: SQLDataSource[]): SQLDataSource[] | undefined {
+    if (field.code === "*") {
+      return sources;
+    }
+    const column = this.findColumnName(field);
+    return column?.endsWith("~*") ? this.findSources(column.slice(0, -2), sources) : undefined;
+  }
+
+  private static findSources(qualifier: string, sources: SQLDataSource[]): SQLDataSource[] {
+    return sources.filter(s => s.alias === qualifier || s.name === qualifier);
+  }
+
+  /** "alias~*" is a substructure, "flat" is for a common table expression, where the columns are not nested.
+   *  An expression with an unknown type is a void component, returns undefined if a name or the type of a field is not known */
+  private static buildComponents(fields: FieldList, sources: SQLDataSource[], columns: ColumnTyping,
+                                 flat = false): IStructureComponent[] | undefined {
     const components: IStructureComponent[] = [];
     for (const field of fields) {
+      const star = this.findStarSources(field, sources);
+      if (star?.length === 0) {
+        return undefined;
+      }
+      for (const {name, alias, type} of star ?? []) {
+        if (!(type instanceof StructureType)) {
+          return undefined;
+        } else if (flat) {
+          components.push(...columnsOf(type).map(c => ({name: c.name, type: c.type})));
+        } else {
+          components.push({name: alias || name.replace("+", ""), type});
+        }
+      }
+      if (star) {
+        continue;
+      }
+
       const column = this.findColumnName(field);
       const type = columns.typeOf(field) || (column === undefined ? VoidType.get("SELECT_expression") : undefined);
       const name = field.as || column?.split("~").pop();
@@ -635,6 +627,66 @@ export class Select {
       components.push({name, type});
     }
     return components;
+  }
+
+  /** the rows of the common table expressions in WITH, one can use the ones in front of it */
+  public static findCommonTableExpressions(node: StatementNode, input: SyntaxInput): CommonTableExpressions {
+    const ret: CommonTableExpressions = new Map();
+    let name: ExpressionNode | undefined;
+    for (const child of node.getChildren()) {
+      if (child instanceof ExpressionNode && child.get() instanceof Expressions.WithName) {
+        name = child;
+      } else if (child instanceof ExpressionNode && child.get() instanceof Expressions.SelectCTE && name) {
+        ret.set(nameOfCTE(name), this.buildCommonTableExpression(name, child, input, ret));
+      }
+    }
+    return ret;
+  }
+
+  private static buildCommonTableExpression(name: ExpressionNode, select: ExpressionNode, input: SyntaxInput,
+                                            ctes: CommonTableExpressions): StructureType | undefined {
+    const parts = this.findPartsOfCTE(select);
+    if (parts.length === 0) {
+      return undefined;
+    }
+
+    const [{fields, from}] = parts;
+    const names = name.findDirectExpressions(Expressions.SQLFieldName).map(n => n.concatTokens());
+    // the names in front of AS replace the ones of the columns, which are not needed then
+    const named = names.length === fields.length ? fields.map((f, i) => ({...f, as: names[i]})) : fields;
+    const components = this.buildComponents(named, findDataSources(from, input, ctes), this.columnTyping(parts, input, ctes, true), true);
+    if (components === undefined || (names.length > 0 && names.length !== components.length)) {
+      return undefined;
+    }
+    return new StructureType(names.length > 0 ? components.map((c, i) => ({...c, name: names[i]})) : components);
+  }
+
+  private static findPartsOfCTE(node: ExpressionNode): SelectPart[] {
+    const parts: SelectPart[] = [];
+    let list: ExpressionNode | undefined;
+    let from: ExpressionNode | undefined;
+    for (const child of node.getChildren()) {
+      if (!(child instanceof ExpressionNode)) {
+        continue;
+      }
+      const type = child.get();
+      if (type instanceof Expressions.SQLSetOpGroup) {
+        parts.push(...this.partsOfSetOperand(child));
+      } else if (type instanceof Expressions.SQLFrom) {
+        from = child;
+      } else if (type instanceof Expressions.SQLFieldListLoopGreedy) {
+        list = child;
+      } else if (type instanceof Expressions.SQLFieldsLoop) {
+        list = child.findDirectExpression(Expressions.SQLFieldListLoopGreedy);
+      }
+      // the list is in front of FROM or behind it
+      if (list && from) {
+        parts.push({fields: this.fieldsOfList(list), from});
+        list = undefined;
+        from = undefined;
+      }
+    }
+    return parts;
   }
 
   /** the nodes of a field without the alias name */
@@ -663,66 +715,48 @@ export class Select {
       && (operators.length > 0 || !(type instanceof Expressions.SQLPathForColumn));
   }
 
-  private static columnTyping(node: ExpressionNode,
-                              from: ExpressionNode,
-                              dbSources: DatabaseTableSource[],
-                              input: SyntaxInput): ColumnTyping {
-    const sourceInfos = this.buildDatabaseSourceInfos(from, dbSources);
-    const lookup: FieldTypeLookup = code => this.findFieldType(code, sourceInfos, input.scope);
-    const expressions = new SQLExpressionType(lookup, input);
-    const typeOf: ColumnTyping["typeOf"] = field => expressions.typeOf(this.fieldNodes(field));
-
-    // the type of a column of UNION, INTERSECT and EXCEPT depends on all the selects
-    const others = this.findSetOperands(node).map(select => {
-      const selectFrom = select.findDirectExpression(Expressions.SQLFrom)!;
-      const sources = selectFrom.findAllExpressions(Expressions.DatabaseTable).map(t =>
-        input.scope.getDDIC().lookupTableOrView2(t.getFirstToken().getStr()));
-      return {fields: this.findFields(select), columns: this.columnTyping(select, selectFrom, sources, input)};
+  /** the types of the fields of the first SELECT, "keepDigits" is for the columns of a common table expression */
+  private static columnTyping(parts: SelectPart[], input: SyntaxInput, ctes: CommonTableExpressions, keepDigits = false): ColumnTyping {
+    const [typeOf, ...others] = parts.map(({from}): ColumnTyping["typeOf"] => {
+      const sources = findDataSources(from, input, ctes);
+      const lookup: FieldTypeLookup = code => this.findFieldType(code, sources);
+      const expressions = new SQLExpressionType(lookup, input);
+      return field => expressions.typeOf(this.fieldNodes(field), keepDigits);
     });
     if (others.length === 0) {
       return {typeOf};
     }
-    const fields = this.findFields(node).map(f => f.expression);
+
+    // the type of a column of UNION, INTERSECT and EXCEPT depends on all the selects
+    const [{fields}, ...otherParts] = parts;
     return {
       typeOf: field => {
         const type = typeOf(field);
-        const index = fields.indexOf(field.expression);
-        const types = others.map(o => o.fields.length === fields.length ? o.columns.typeOf(o.fields[index]) : undefined);
-        return type && (SQLExpressionType.typeOfSetOperation([type, ...types]) || VoidType.get("SELECT_union"));
+        const index = fields.findIndex(f => f.expression === field.expression);
+        const types = otherParts.map((p, i) => p.fields.length === fields.length ? others[i](p.fields[index]) : undefined);
+        return type && (SQLExpressionType.typeOfSetOperation([type, ...types], keepDigits) || VoidType.get("SELECT_union"));
       },
     };
   }
 
   /** the other selects of UNION, INTERSECT and EXCEPT, also in parentheses */
-  private static findSetOperands(node: ExpressionNode): ExpressionNode[] {
-    return node.findDirectExpressionsMulti([Expressions.SQLSetOp, Expressions.SQLSetOpGroup]).flatMap(n =>
-      n.findDirectExpression(Expressions.SQLFrom) ? [n] : this.findSetOperands(n));
+  private static findSetOperands(node: ExpressionNode): SelectPart[] {
+    return node.findDirectExpressionsMulti([Expressions.SQLSetOp, Expressions.SQLSetOpGroup]).flatMap(n => this.partsOfSetOperand(n));
   }
 
-  private static buildDatabaseSourceInfos(from: ExpressionNode,
-                                          dbSources: DatabaseTableSource[]): DatabaseSourceInfo[] {
-    const fromSources = from.findAllExpressions(Expressions.SQLFromSource);
-    return dbSources.map((source, index) => {
-      const fromSource = fromSources[index];
-      const name = fromSource?.findFirstExpression(Expressions.DatabaseTable)
-        ?.getFirstToken().getStr().replace(/^\*/, "").toUpperCase() || "";
-      const alias = fromSource?.findDirectExpression(Expressions.SQLAsName)?.concatTokens().toUpperCase() || "";
-      return {source, name, alias};
-    });
+  private static partsOfSetOperand(node: ExpressionNode): SelectPart[] {
+    const from = node.findDirectExpression(Expressions.SQLFrom);
+    const others = this.findSetOperands(node);
+    return from ? [{fields: this.findFields(node), from}, ...others] : others;
   }
 
-  private static findFieldType(code: string,
-                               sourceInfos: DatabaseSourceInfo[],
-                               scope: CurrentScope): AbstractType | undefined {
+  private static findFieldType(code: string, sources: SQLDataSource[]): AbstractType | undefined {
     const separator = code.indexOf("~");
-    const qualifier = separator >= 0 ? code.substring(0, separator) : undefined;
-    const fieldName = separator >= 0 ? code.substring(separator + 1) : code;
-    const candidates = qualifier === undefined
-      ? sourceInfos
-      : sourceInfos.filter(info => info.alias === qualifier || info.name === qualifier);
+    const fieldName = code.substring(separator + 1);
+    const candidates = separator < 0 ? sources : this.findSources(code.substring(0, separator), sources);
 
     for (const candidate of candidates) {
-      let type = candidate.source?.parseType(scope.getRegistry());
+      let type = candidate.type;
       for (const component of fieldName.split("-")) {
         if (!(type instanceof StructureType)) {
           type = undefined;
@@ -738,7 +772,10 @@ export class Select {
   }
 
   private static findFields(node: ExpressionNode): FieldList {
-    let expr = node.findFirstExpression(Expressions.SQLFieldList);
+    return this.fieldsOfList(node.findFirstExpression(Expressions.SQLFieldList));
+  }
+
+  private static fieldsOfList(expr: ExpressionNode | undefined): FieldList {
     // a single field can be wrapped in a nested SQLFieldList
     while (expr && expr.getChildren().length === 1 && expr.getFirstChild()?.get() instanceof Expressions.SQLFieldList) {
       expr = expr.getFirstChild() as ExpressionNode;

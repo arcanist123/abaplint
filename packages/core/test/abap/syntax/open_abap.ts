@@ -139,6 +139,8 @@ const tests: {title: string, abap: string, name: string, type: string}[] = [
     abap: `SELECT SINGLE FROM ZI_Order FIELDS \\_Status-Descr WHERE Id = '1' INTO @DATA(lv_c).`},
   {title: "path as data source", name: "lt_d", type: "table of {status: c1}",
     abap: `SELECT Status FROM ZI_Order\\_Status AS s INTO TABLE @DATA(lt_d).`},
+  {title: "path as data source, a column of the target only", name: "lt_d", type: "table of {descr: c20}",
+    abap: `SELECT Descr FROM ZI_Order\\_Status AS s INTO TABLE @DATA(lt_d).`},
   {title: "UP TO and OFFSET", name: "lt_a", type: "table of {id: c10}",
     abap: paging + `SELECT id FROM zorder ORDER BY id INTO TABLE @DATA(lt_a) UP TO @lv_top ROWS OFFSET @lv_skip.`},
   {title: "OFFSET and UP TO", name: "lt_b", type: "table of {id: c10}",
@@ -153,13 +155,13 @@ lt_t = CORRESPONDING #( BASE ( lt_t ) lt_s MAPPING b = DEFAULT 'C' ).
 DATA(lt_new) = CORRESPONDING tt_t( lt_s MAPPING k = a b = DEFAULT 'C' ).`},
   {title: "USING ALL CLIENTS", name: "lt_a", type: "table of {mandt: c3, id: c10, status: c1, qty1: i, qty2: i}",
     abap: `SELECT * FROM zorder USING ALL CLIENTS WHERE status = 'A' INTO TABLE @DATA(lt_a).`},
-  {title: "WITH", name: "lt_a", type: "void",
+  {title: "WITH", name: "lt_a", type: "table of {id: c10}",
     abap: `WITH +a AS ( SELECT id, status FROM zorder WHERE qty1 > 0 )
   SELECT id FROM +a WHERE status = 'A' INTO TABLE @DATA(lt_a).`},
-  {title: "WITH, loop", name: "ls_a", type: "void",
+  {title: "WITH, loop", name: "lv_a", type: "c10",
     abap: `WITH +a AS ( SELECT id, status FROM zorder WHERE qty1 > 0 )
-  SELECT id FROM +a WHERE status = 'A' INTO @DATA(ls_a).
-  WRITE ls_a-id.
+  SELECT id FROM +a WHERE status = 'A' INTO @DATA(lv_a).
+  WRITE lv_a.
 ENDWITH.`},
 ];
 

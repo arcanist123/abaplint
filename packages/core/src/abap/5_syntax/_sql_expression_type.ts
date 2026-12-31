@@ -101,18 +101,21 @@ export class SQLExpressionType {
     return {operands, operators};
   }
 
-  /** the type of a column with the expression the nodes are the operands, operators and parentheses of */
-  public typeOf(nodes: readonly SQLNode[]): AbstractType | undefined {
+  /** the type of a column with the expression the nodes are the operands, operators and parentheses of,
+   *  "keepDigits" is for a column other expressions calculate with */
+  public typeOf(nodes: readonly SQLNode[], keepDigits = false): AbstractType | undefined {
     const type = this.infer(nodes);
     const {operands, operators} = SQLExpressionType.split(nodes);
-    if (operators.length === 0 && operands[0]?.host === false && operands[0].node.get() instanceof Expressions.SQLFieldName) {
+    if (keepDigits) {
+      return type;
+    } else if (operators.length === 0 && operands[0]?.host === false && operands[0].node.get() instanceof Expressions.SQLFieldName) {
       return type;
     }
     return SQLExpressionType.withoutDigits(type);
   }
 
   /** the type of the column of UNION, INTERSECT and EXCEPT, from the types of all the selects */
-  public static typeOfSetOperation(types: (AbstractType | undefined)[]): AbstractType | undefined {
+  public static typeOfSetOperation(types: (AbstractType | undefined)[], keepDigits = false): AbstractType | undefined {
     const [first] = types;
     if (types.every(t => t?.toText(0) === first?.toText(0) && this.digits(t) === this.digits(first))) {
       return first;
@@ -122,7 +125,8 @@ export class SQLExpressionType {
     const possible = types.every(t => t !== undefined && (t.constructor === first?.constructor || (isInteger(t) && isInteger(first)))
       && (t instanceof PackedType && first instanceof PackedType ? t.getDecimals() === first.getDecimals() : true)
       && (t instanceof NumericType && first instanceof NumericType ? t.getLength() === first.getLength() : true));
-    return possible ? this.withoutDigits(this.commonType(types)) : undefined;
+    const type = possible ? this.commonType(types) : undefined;
+    return keepDigits ? type : this.withoutDigits(type);
   }
 
   /** the type including the number of digits, which a type of ABAP does not have */

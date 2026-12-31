@@ -12,10 +12,14 @@ import {SyntaxInput} from "../_syntax_input";
 import {checkDatabaseFields} from "../expressions/_check_database_fields";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {DatabaseTableSource} from "../expressions/database_table";
+import {SQLCompareList} from "../expressions/sql_compare_list";
 import {checkDatabaseWorkArea} from "../expressions/_check_database_work_area";
 
 export class UpdateDatabase implements StatementSyntax {
   public runSyntax(node: StatementNode, input: SyntaxInput): void {
+
+    const compares = node.findAllExpressionsMulti([Expressions.SQLCompare, Expressions.SQLCompareList]);
+    const lists = compares.filter(c => c.get() instanceof Expressions.SQLCompareList);
 
     let dbSource: DatabaseTableSource = undefined;
     const dbtab = node.findFirstExpression(Expressions.DatabaseTable);
@@ -24,9 +28,10 @@ export class UpdateDatabase implements StatementSyntax {
       const fields = node.findAllExpressions(Expressions.SQLFieldAndValue)
         .flatMap(fieldAndValue => fieldAndValue.findDirectExpressions(Expressions.SQLFieldName))
         .map(field => field.concatTokens().toUpperCase());
-      fields.push(...node.findAllExpressions(Expressions.SQLCompare)
+      fields.push(...compares
         .map(compare => compare.findDirectExpression(Expressions.SQLFieldName)?.concatTokens().toUpperCase())
         .filter(field => field !== undefined));
+      fields.push(...lists.flatMap(list => SQLCompareList.findFieldNames(list)));
       checkDatabaseFields(fields, [dbSource], input, node.getFirstToken());
     }
 
@@ -55,6 +60,10 @@ export class UpdateDatabase implements StatementSyntax {
 
     for (const d of Dynamic.findOutsideTableExpressions(node)) {
       Dynamic.runSyntax(d, input);
+    }
+
+    for (const list of lists) {
+      SQLCompareList.checkRightSide(list, input);
     }
 
     checkDatabaseWorkArea(node, dbSource, sourceTypes, input);

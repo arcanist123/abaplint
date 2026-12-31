@@ -7,6 +7,7 @@ import {StatementSyntax} from "../_statement_syntax";
 import {SyntaxInput} from "../_syntax_input";
 import {checkDatabaseFields} from "../expressions/_check_database_fields";
 import {SQLIn} from "../expressions/sql_in";
+import {SQLCompareList} from "../expressions/sql_compare_list";
 
 export class DeleteDatabase implements StatementSyntax {
   public runSyntax(node: StatementNode, input: SyntaxInput): void {
@@ -22,7 +23,12 @@ export class DeleteDatabase implements StatementSyntax {
       Dynamic.runSyntax(d, input);
     }
 
-    for (const compare of node.findAllExpressions(Expressions.SQLCompare)) {
+    const compares = node.findAllExpressionsMulti([Expressions.SQLCompare, Expressions.SQLCompareList]);
+    const lists = compares.filter(c => c.get() instanceof Expressions.SQLCompareList);
+    for (const list of lists) {
+      SQLCompareList.checkRightSide(list, input);
+    }
+    for (const compare of compares) {
       const sqlin = compare.findDirectExpression(Expressions.SQLIn);
       if (sqlin !== undefined) {
         SQLIn.runSyntax(sqlin, input);
@@ -32,9 +38,10 @@ export class DeleteDatabase implements StatementSyntax {
     const dbtab = node.findFirstExpression(Expressions.DatabaseTable);
     if (dbtab !== undefined) {
       const dbSource = DatabaseTable.runSyntax(dbtab, input);
-      const fields = node.findAllExpressions(Expressions.SQLCompare)
+      const fields = compares
         .map(compare => compare.findDirectExpression(Expressions.SQLFieldName)?.concatTokens().toUpperCase())
         .filter(field => field !== undefined);
+      fields.push(...lists.flatMap(list => SQLCompareList.findFieldNames(list)));
       for (const orderBy of node.findDirectExpressions(Expressions.SQLOrderBy)) {
         fields.push(...orderBy.findAllExpressions(Expressions.SQLFieldName).map(field => field.concatTokens().toUpperCase()));
       }

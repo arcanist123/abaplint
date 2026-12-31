@@ -1,4 +1,5 @@
 import * as Expressions from "../../2_statements/expressions";
+import {IStatementRunnable} from "../../2_statements/statement_runnable";
 import {ExpressionNode} from "../../nodes";
 import {ReferenceType} from "../_reference";
 import {SyntaxInput} from "../_syntax_input";
@@ -10,7 +11,7 @@ export class SQLHostVariables {
 
   /** the host variables and the names in parentheses of a select that is not checked itself, the common table expression
    * of WITH and the select behind UNION, and of MERGE. Expressions of the type "checked" are skipped, they are checked elsewhere */
-  public static runSyntax(node: ExpressionNode, input: SyntaxInput, checked?: new () => Expressions.Select | Expressions.SQLCompare): void {
+  public static runSyntax(node: ExpressionNode, input: SyntaxInput, ...checked: (new () => IStatementRunnable)[]): void {
     let host = false;
     for (const child of node.getChildren()) {
       const type = child.get();
@@ -19,7 +20,7 @@ export class SQLHostVariables {
         const token = child.concatTokens();
         host = token === "@" || (host && token === "(");
         continue;
-      } else if (checked !== undefined && type instanceof checked) {
+      } else if (checked.some(c => type instanceof c)) {
         // skip
       } else if (type instanceof Expressions.Dynamic) {
         Dynamic.runSyntax(child, input);
@@ -28,7 +29,7 @@ export class SQLHostVariables {
       } else if (host) {
         Source.runSyntax(child, input);
       } else {
-        this.runSyntax(child, input, checked);
+        this.runSyntax(child, input, ...checked);
       }
       host = false;
     }

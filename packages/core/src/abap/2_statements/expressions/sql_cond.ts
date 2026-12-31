@@ -1,6 +1,6 @@
 import {seq, optPrio, starPrio, tok, altPrio, Expression} from "../combi";
 import {WParenLeftW, WParenRightW, ParenRightW} from "../../1_lexer/tokens";
-import {SQLCompare} from ".";
+import {SQLCompare, SQLCompareList} from ".";
 import {IStatementRunnable} from "../statement_runnable";
 
 export class SQLCond extends Expression {
@@ -13,7 +13,10 @@ export class SQLCond extends Expression {
 
     const cnd = seq(optPrio("NOT"), altPrio(SQLCompare, paren));
 
-    const ret = seq(cnd, starPrio(seq(operator, cnd)));
+    // the last one, else everything in parentheses is parsed twice, "( f = 1 )"
+    const condition = altPrio(cnd, seq(optPrio("NOT"), SQLCompareList));
+
+    const ret = seq(condition, starPrio(seq(operator, condition)));
 
     return ret;
   }

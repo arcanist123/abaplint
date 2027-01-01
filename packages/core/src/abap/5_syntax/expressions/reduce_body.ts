@@ -2,6 +2,8 @@ import {ExpressionNode} from "../../nodes";
 import * as Expressions from "../../2_statements/expressions";
 import {For} from "./for";
 import {Source} from "./source";
+import {booleanFunction} from "../_boolean_function";
+import {inferGenericDeclaration, inferGenericResult} from "../_generic_conv";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {InlineFieldDefinition} from "./inline_field_definition";
 import {UnknownType} from "../../types/basic/unknown_type";
@@ -11,10 +13,12 @@ import {ScopeType} from "../_scope_type";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 
 export class ReduceBody {
+  /** @param generic passed to a parameter of the generic type targetType, which has rules of its own for # */
   public static runSyntax(
     node: ExpressionNode | undefined,
     input: SyntaxInput,
-    targetType: AbstractType | undefined): AbstractType | undefined {
+    targetType: AbstractType | undefined,
+    generic = false): AbstractType | undefined {
 
     if (node === undefined) {
       return;
@@ -27,6 +31,8 @@ export class ReduceBody {
     }
 
     let first: AbstractType | undefined = undefined;
+    // the type of #, where it is not the type of the first variable
+    let inferred: AbstractType | undefined = undefined;
     for (const i of node.findDirectExpressions(Expressions.InlineFieldDefinition)) {
       if (scoped === false) {
         input.scope.push(ScopeType.Let, "LET", node.getFirstToken().getStart(), input.filename);
@@ -36,13 +42,22 @@ export class ReduceBody {
       // with "TYPE", the variable has the declared type and not the type of the REDUCE
       let foundType: AbstractType | undefined = undefined;
       const source = i.findDirectExpression(Expressions.Source);
-      if (source) {
+      if (source && generic === true && targetType !== undefined && first === undefined) {
+        inferred = inferGenericResult(source, targetType, input, target => {
+          foundType = Source.runSyntax(source, input, target);
+          return foundType;
+        });
+      } else if (source) {
         foundType = Source.runSyntax(source, input, targetType);
       }
 
       const found = InlineFieldDefinition.runSyntax(i, input, foundType);
       if (found && first === undefined) {
         first = found;
+        if (generic === true && targetType !== undefined && (source === undefined || booleanFunction(source) !== undefined)) {
+          // declared with TYPE, or with the type of xsdbool( ), c LENGTH 1
+          inferred = inferGenericDeclaration(found, targetType, input);
+        }
       }
     }
 
@@ -73,7 +88,7 @@ export class ReduceBody {
     }
 
     if (first) {
-      return first;
+      return inferred ?? first;
     } else {
       return new UnknownType("todo, ReduceBody");
     }

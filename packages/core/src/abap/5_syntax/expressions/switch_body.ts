@@ -9,15 +9,18 @@ import {VoidType} from "../../types/basic";
 import {Let} from "./let";
 import {Throw} from "./throw";
 import {resultLets, runResult} from "../_result_let";
+import {inferGenericResult} from "../_generic_conv";
 import {isConstant} from "../_constant_operand";
 import {ObjectOriented} from "../_object_oriented";
 import {TokenNode} from "../../nodes";
 
 export class SwitchBody {
+  /** @param generic passed to a parameter of the generic type targetType, which has rules of its own for # */
   public static runSyntax(
     node: ExpressionNode | undefined,
     input: SyntaxInput,
-    targetType?: AbstractType): AbstractType | undefined {
+    targetType?: AbstractType,
+    generic = false): AbstractType | undefined {
     if (node === undefined) {
       return;
     }
@@ -48,7 +51,10 @@ export class SwitchBody {
       checkParenthesizedOperand(s, input);
     }
     const then = thenSource;
-    const type = runResult(then, lets, input, () => Source.runSyntax(then, input, targetType));
+    const type = runResult(then, lets, input, () => generic === true && targetType !== undefined
+      ? inferGenericResult(then, targetType, input, target => Source.runSyntax(then, input, target))
+      : Source.runSyntax(then, input, targetType));
+    const laterType = generic === true ? type ?? targetType : targetType ?? type;
 
     const operand = node.findDirectExpression(Expressions.Source);
     for (const s of node.findDirectExpressions(Expressions.Source)) {
@@ -59,7 +65,7 @@ export class SwitchBody {
         Source.runSyntax(s, input);
         continue;
       }
-      runResult(s, lets, input, () => Source.runSyntax(s, input, targetType ?? type));
+      runResult(s, lets, input, () => Source.runSyntax(s, input, laterType));
     }
 
     // the operands after WHEN and OR are constant, a literal or a constant

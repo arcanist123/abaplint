@@ -13,6 +13,7 @@ import {TypeUtils} from "../_type_utils";
 import {isSourceCompatible} from "../_substring_parameter";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {Visibility} from "../../4_file_information/visibility";
+import {setFormalParameterType} from "../_generic_conv";
 
 export class CreateObject implements StatementSyntax {
   public runSyntax(node: StatementNode, input: SyntaxInput): void {
@@ -182,6 +183,7 @@ export class CreateObject implements StatementSyntax {
 
       const found = allImporting?.find(p => p.getName().toUpperCase() === name);
       const source = p.findDirectExpression(Expressions.Source);
+      setFormalParameterType(source, found?.getType());
       const sourceType = Source.runSyntax(source, input, found?.getType());
 
       if (found === undefined) {

@@ -9,12 +9,15 @@ import {AbstractType} from "../../types/basic/_abstract_type";
 import {RaiseMessage} from "../_raise_message";
 import {SyntaxInput} from "../_syntax_input";
 import {resultLets, runResult} from "../_result_let";
+import {inferGenericResult} from "../_generic_conv";
 
 export class CondBody {
+  /** @param generic passed to a parameter of the generic type targetType, which has rules of its own for # */
   public static runSyntax(
     node: ExpressionNode | undefined,
     input: SyntaxInput,
-    targetType: AbstractType | undefined): AbstractType | undefined {
+    targetType: AbstractType | undefined,
+    generic = false): AbstractType | undefined {
 
     if (node === undefined) {
       return undefined;
@@ -48,10 +51,18 @@ export class CondBody {
       }
     }
 
+    // a THROW behind the first THEN does not give a type
+    const firstResult = children.find(c => c.get() instanceof Expressions.Source || c.get() instanceof Expressions.Throw);
     let type: AbstractType | undefined = undefined;
     for (const s of node.findDirectExpressions(Expressions.Source)) {
       runResult(s, lets, input, () => {
-        if (type === undefined) {
+        if (generic === true && targetType !== undefined) {
+          if (type === undefined) {
+            type = inferGenericResult(s === firstResult ? s : undefined, targetType, input, target => Source.runSyntax(s, input, target));
+          } else {
+            Source.runSyntax(s, input, type);
+          }
+        } else if (type === undefined) {
           type = Source.runSyntax(s, input, targetType);
         } else {
           Source.runSyntax(s, input, targetType ?? type);

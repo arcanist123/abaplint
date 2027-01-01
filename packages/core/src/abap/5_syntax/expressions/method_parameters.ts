@@ -19,6 +19,7 @@ import {checkHeaderLine} from "./_check_header_line";
 import {checkStringExpression} from "./_check_string_expression";
 import {isSourceCompatible, isSubstringCompatible} from "../_substring_parameter";
 import {BuiltInMethod} from "../_builtin";
+import {setFormalParameterType} from "../_generic_conv";
 import {EnumType} from "../../types/basic/enum_type";
 import {UTCLongType} from "../../types/basic/utc_long_type";
 
@@ -354,6 +355,9 @@ export class MethodParameters {
         targetType = method;
       }
 
+      if (!(method instanceof BuiltInMethod)) {
+        setFormalParameterType(source, targetType);
+      }
       let sourceType = Source.runSyntax(source, input, targetType);
 
       checkOffsetLength(source, sourceType, method, input);

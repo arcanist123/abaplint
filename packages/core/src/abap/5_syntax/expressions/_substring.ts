@@ -8,7 +8,7 @@ import {CGenericType, CharacterType, CLikeType, CSequenceType, DateType, DecFloa
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {IdentifierMeta} from "../../types/_typed_identifier";
 import {characterStartSubstring} from "../_character_start";
-import {findConstant} from "../_constant_operand";
+import {constantNumber, findConstant, isNegativeConstant} from "../_constant_operand";
 import {CheckSyntaxKey, SubstringRange, SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {FieldOffset} from "./field_offset";
 import {FieldLength} from "./field_length";
@@ -76,6 +76,12 @@ export function isNegativeNumber(node: INode): boolean {
   return node instanceof ExpressionNode
     && ((node.get() instanceof Expressions.FieldOffset && FieldOffset.isNegativeNumber(node))
       || (node.get() instanceof Expressions.FieldLength && FieldLength.isNegativeNumber(node)));
+}
+
+/** a number with a minus, "c+-4(1)", or a constant with a negative value, "c+neg(1)", as the offset or length */
+export function isNegativeOffsetOrLength(node: ExpressionNode, input: SyntaxInput): boolean {
+  const field = node.findDirectExpression(Expressions.SimpleFieldChain2);
+  return field !== undefined ? isNegativeConstant(field, input) : isNegativeNumber(node);
 }
 
 /** reports a negative number as the offset or length in a place where only a positive one is expected to be possible */
@@ -230,7 +236,8 @@ function excludesEmptySubstring(context: AbstractType | undefined): boolean {
     || context instanceof SimpleType;
 }
 
-// true if the offset or the length is given by a variable, a constant counts as static
+// true if the offset or the length is given by a variable, a constant counts as static. In the source of ASSIGN a constant with
+// a value that is negative or not known counts as a variable, as the area can start in front of the field, "c4+neg(8)"
 function hasVariablePart(chain: readonly INode[], input: SyntaxInput): boolean {
   return chain.some(node => {
     if (!(node instanceof ExpressionNode)
@@ -238,7 +245,8 @@ function hasVariablePart(chain: readonly INode[], input: SyntaxInput): boolean {
       return false;
     }
     const field = node.findDirectExpression(Expressions.SimpleFieldChain2);
-    return field !== undefined && findConstant(field, input) === undefined;
+    return field !== undefined
+      && (isLoose(node, input) ? constantNumber(field, input) : findConstant(field, input)) === undefined;
   });
 }
 

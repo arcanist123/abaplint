@@ -138,6 +138,14 @@ export class BasicTypes {
     return type;
   }
 
+  /** c, n, x or p without a length */
+  private static isGenericLength(type: AbstractType): boolean {
+    return type instanceof Types.CGenericType
+      || type instanceof Types.NGenericType
+      || type instanceof Types.XGenericType
+      || type instanceof Types.PGenericType;
+  }
+
   /** a reference variable that is a component of a data object, eg. "struc-dref->*" or "struc-oref->attr" */
   private isReferenceInComponent(chain: ExpressionNode | StatementNode): boolean {
     return chain.getChildren().some(c => c.getFirstToken().getStr() === "->")
@@ -643,7 +651,9 @@ export class BasicTypes {
         return new Types.UnknownType("Type error, could not resolve \"" + name + "\", parseType");
       }
       // generic tables are reported via DataReference.isGeneric()
-      if (type.isGeneric() === true && !(type instanceof TableType)) {
+      // a field symbol can point to references to c, n, x or p of any length, but no other generic type
+      const fieldSymbolAnyLength = node.get() instanceof Statements.FieldSymbol && BasicTypes.isGenericLength(type);
+      if (type.isGeneric() === true && !(type instanceof TableType) && fieldSymbolAnyLength === false) {
         throw new Error("LIKE REF TO not possible, \"" + name + "\" is generic");
       }
       return new Types.DataReference(type, name);

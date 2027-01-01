@@ -11,6 +11,14 @@ function describe(type: AbstractType): string {
     return type.getQualifiedName() ?? "structure";
   } else if (type instanceof DataReference) {
     return "REF TO " + describe(type.getType());
+  } else if (type instanceof CGenericType) {
+    return "c";
+  } else if (type instanceof NGenericType) {
+    return "n";
+  } else if (type instanceof XGenericType) {
+    return "x";
+  } else if (type instanceof PGenericType) {
+    return "p";
   }
   return type.toABAP();
 }

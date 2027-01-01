@@ -1171,6 +1171,11 @@ export class TypeUtils {
         || source instanceof AnyType || target instanceof AnyType
         || source.containsVoid() || target.containsVoid()) {
       return true;
+    }
+
+    const anyLength = TypeUtils.isSameAnyLength(source, target);
+    if (anyLength !== undefined) {
+      return anyLength;
     } else if (source.constructor !== target.constructor) {
       return false;
     }
@@ -1258,7 +1263,7 @@ export class TypeUtils {
    * type with the same components does not fit either, but that is not checked here, as the name of an alias,
    * "TYPES t2 TYPE t1", is not told apart from the name of a new type. Returns false only for a known mismatch */
   public isDataReferenceTypeCompatible(source: AbstractType | undefined, target: AbstractType | undefined): boolean {
-    return this.isTypingCompatible(source, target, true);
+    return TypeUtils.isSameAnyLength(source, target) ?? this.isTypingCompatible(source, target, true);
   }
 
   /** two components that are compared without conversion, eg. in USING of CORRESPONDING, must be compatible:
@@ -1750,6 +1755,24 @@ export class TypeUtils {
   public fitsAnyLength(node: ExpressionNode, type: AbstractType | undefined, parameter: AbstractType | undefined): boolean {
     return TypeUtils.isSameIgnoringLength(type, parameter)
       && this.scope.findVariable(node.concatTokens())?.getMeta().includes(IdentifierMeta.GenericLength) === true;
+  }
+
+  /** for the types two data references point to, where one is c, n, x or p without a length, "FIELD-SYMBOLS <ref> LIKE REF TO <c>.":
+   * the length is only known at runtime, so the other one needs the same built-in type only. Undefined for all other types,
+   * and if the other one is not known or of another generic type, eg. clike, which can be c at runtime */
+  private static isSameAnyLength(type1: AbstractType | undefined, type2: AbstractType | undefined): boolean | undefined {
+    const anyLength = (t: AbstractType | undefined) => t instanceof CGenericType || t instanceof NGenericType
+      || t instanceof XGenericType || t instanceof PGenericType;
+    const undecided = (t: AbstractType | undefined) => t === undefined || t instanceof VoidType || t instanceof UnknownType
+      || (t.isGeneric() && anyLength(t) === false);
+    if ((anyLength(type1) === false && anyLength(type2) === false) || undecided(type1) || undecided(type2)) {
+      return undefined;
+    }
+    const builtIn = (t: AbstractType | undefined) => t instanceof CGenericType || t instanceof CharacterType ? "c"
+      : t instanceof NGenericType || t instanceof NumericType ? "n"
+        : t instanceof XGenericType || t instanceof HexType ? "x"
+          : t instanceof PGenericType || t instanceof PackedType ? "p" : undefined;
+    return builtIn(type1) === builtIn(type2);
   }
 
   /** true if both are of the same built-in type c, n, x or p, the lengths and decimals may differ */

@@ -44,7 +44,7 @@ export class Assign implements StatementSyntax {
     const rangeType = range ? Source.runSyntax(range, input) : undefined;
 
     let sourceType: AbstractType | undefined;
-    let sourceRange: SubstringRange | undefined;
+    let limits: SubstringRange | undefined;
     const firstAssign = assignSource?.getChildren()[0];
     const secondAssign = assignSource?.getChildren()[1];
     const thirdAssign = assignSource?.getChildren()[2];
@@ -61,8 +61,9 @@ export class Assign implements StatementSyntax {
       if (isComponent === false && Assign.checkMemoryArea(theSource, input)) {
         return;
       }
-      sourceRange = theSource && range === undefined ? assignSourceRange(node, theSource, input) : undefined;
-      const limits = theSource && range ? assignRange(theSource, range, rangeType, input) : sourceRange;
+      if (theSource) {
+        limits = range ? assignRange(theSource, range, rangeType, input) : assignSourceRange(node, theSource, input);
+      }
       const sourceInput = theSource && isComponent === false ? allowLooseSubstring(input, theSource, limits) : input;
       sourceType = Source.runSyntax(theSource, sourceInput, undefined, false, isComponent === false);
       if (isComponent === false) {
@@ -129,7 +130,7 @@ export class Assign implements StatementSyntax {
     }
 
     const negativeType = isComponent ? undefined : negativeSubstringType(theSource, sourceType, input);
-    if (sourceRange?.outside || negativeType) {
+    if (limits?.outside || negativeType) {
       checkAssignParameter(node, theSource, negativeType ?? sourceType, likeType, input);
     }
   }

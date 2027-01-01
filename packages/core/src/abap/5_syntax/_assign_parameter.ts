@@ -8,6 +8,7 @@ import {isPartOfParameter} from "./_assign_range";
 import {BasicTypes} from "./basic_types";
 import {FieldChain} from "./expressions/field_chain";
 import {FieldLength} from "./expressions/field_length";
+import {isNegativeOffsetOrLength, isPartOfFieldSymbol, numberLength, staticOffsetOrLength} from "./expressions/_substring";
 import {bytesFromComponent} from "./_fragment_view";
 import {SubstringRange, SyntaxInput, syntaxIssue} from "./_syntax_input";
 import {TypeUtils} from "./_type_utils";
@@ -18,12 +19,17 @@ import {checkFieldSymbolTyping, hasGenericLengthFieldSymbol} from "./_typing_che
  * also for a constant. Returns undefined if the limits of the field apply. That is also the case for the forms that take
  * no offset or length of a static data object at all: an inline field symbol, INCREMENT and ELSE UNASSIGN */
 export function assignSourceRange(statement: StatementNode, source: ExpressionNode, input: SyntaxInput): SubstringRange | undefined {
+  const isKnown = isPartOfParameter(source, input) === false
+    && isPartOfFieldSymbol(source.findDirectExpression(Expressions.FieldChain)?.getChildren() ?? []) === false
+    && hasNamedOffsetOrLength(source) === false;
+  return isKnown || takesNoSubstring(statement) ? undefined : {};
+}
+
+function takesNoSubstring(statement: StatementNode): boolean {
   const target = statement.findDirectExpression(Expressions.FSTarget);
-  const isKnown = (isPartOfParameter(source, input) === false && hasNamedOffsetOrLength(source) === false)
-    || target?.findDirectExpression(Expressions.InlineFS) !== undefined
+  return target?.findDirectExpression(Expressions.InlineFS) !== undefined
     || hasWord(statement, "INCREMENT")
     || hasWord(statement, "UNASSIGN");
-  return isKnown ? undefined : {};
 }
 
 function hasNamedOffsetOrLength(source: ExpressionNode): boolean {
@@ -41,7 +47,14 @@ export function checkAssignParameter(statement: StatementNode, source: Expressio
   const chain = source.findDirectExpression(Expressions.FieldChain);
   const lengthNode = chain?.findDirectExpression(Expressions.FieldLength);
   const field = chain ? FieldChain.fieldOfSubstring(chain) : undefined;
-  if (target === undefined || lengthNode === undefined || field === undefined) {
+  if (target === undefined || field === undefined) {
+    return;
+  } else if (takesNoSubstring(statement)) {
+    // without RANGE the limits of the field apply, and a negative number is reported by checkNegativeSubstring
+    if (chain?.getChildren().some(n => isNegativeOffsetOrLength(n, input)) === false) {
+      const message = `ASSIGN, the offset or length of "${source.concatTokens()}" is not possible here`;
+      input.issues.push(syntaxIssue(input, source.getFirstToken(), message));
+    }
     return;
   }
 
@@ -55,12 +68,22 @@ export function checkAssignParameter(statement: StatementNode, source: Expressio
   } else if (hasWord(statement, "TYPE") || hasWord(statement, "DECIMALS")) {
     return;
   } else if (isComplete(symbolType)
-      && ((FieldLength.value(lengthNode, input) ?? 1) <= 0 || symbolType instanceof TableType || TypeUtils.isReference(symbolType))) {
+      && (isOtherLength(field, lengthNode, input) || symbolType instanceof TableType || TypeUtils.isReference(symbolType))) {
     const message = `"${source.concatTokens()}" does not fit the typing of field symbol "${target.concatTokens()}"`;
     input.issues.push(syntaxIssue(input, target.getFirstToken(), message));
   } else {
     checkFieldSymbolTyping(target, type, input);
   }
+}
+
+/** the length is 0 or negative, or not the one of a numeric field or utclong, which has no other substrings with a type */
+function isOtherLength(field: AbstractType, lengthNode: ExpressionNode | undefined, input: SyntaxInput): boolean {
+  if (lengthNode === undefined) {
+    return false;
+  }
+  const whole = numberLength(field);
+  return whole === undefined ? (FieldLength.value(lengthNode, input) ?? 1) <= 0
+    : (staticOffsetOrLength(lengthNode, input) ?? whole) !== whole;
 }
 
 /** c, n, p or x without a length, or a type */
@@ -80,19 +103,24 @@ function castingType(statement: StatementNode, symbolType: CastingType | undefin
 }
 
 /** The type must be complete, or c, n, p or x, and flat. It has to fit into the field and into the substring, but a constant as
- * the length is not looked at. A byte field is only cast to c or n if it takes whole characters */
-function fitsCasting(field: AbstractType, lengthNode: ExpressionNode, casting: CastingType, input: SyntaxInput): boolean {
-  const isNumber = lengthNode.findDirectExpression(Expressions.SimpleFieldChain2) === undefined;
-  const length = isNumber ? FieldLength.value(lengthNode, input) : undefined;
-  if (typeof casting === "string") {
-    return !(field instanceof HexType && (casting === "C" || casting === "N") && length !== undefined && length % 2 === 1);
+ * the length is not looked at. A byte or numeric field is only cast to c or n if it takes whole characters, and a numeric one
+ * to p if it has the 8 bytes of a p without a length */
+function fitsCasting(field: AbstractType, lengthNode: ExpressionNode | undefined, casting: CastingType, input: SyntaxInput): boolean {
+  const isNumber = lengthNode?.findDirectExpression(Expressions.SimpleFieldChain2) === undefined;
+  const length = lengthNode && isNumber ? FieldLength.value(lengthNode, input) : undefined;
+  const whole = numberLength(field);
+  const inBytes = field instanceof HexType || whole !== undefined;
+  if (casting === "P") {
+    return whole === undefined || isNumber === false || (length ?? whole) >= 8;
+  } else if (typeof casting === "string") {
+    return !(inBytes && (casting === "C" || casting === "N") && length !== undefined && length % 2 === 1);
   } else if (casting instanceof VoidType || casting instanceof UnknownType || casting.containsVoid()
       || (casting instanceof TableType && casting.isWithHeader())) {
     return true;
   } else if (casting.isGeneric() || TypeUtils.isDeep(casting)) {
     return false;
   }
-  const substring = length && length > 0 ? length * (field instanceof HexType ? 1 : 2) : Infinity;
+  const substring = length && length > 0 ? length * (inBytes ? 1 : 2) : Infinity;
   const available = Math.min(substring, bytesFromComponent(field, []) ?? Infinity);
   return (bytesFromComponent(casting, []) ?? 0) <= available;
 }

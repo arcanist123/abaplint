@@ -76,6 +76,8 @@ const tests = [
   "READ TABLE itab INDEX 1 INTO wa TRANSPORTING transporting.",
   "READ TABLE itab INDEX 1 COMPARING n INTO wa.",
   "READ TABLE itab INDEX 1 INTO wa COMPARING !into !assigning index from using with binary reference.",
+  "READ TABLE itab INDEX 1 INTO wa TRANSPORTING !comparing n !comparing COMPARING comparing.",
+  "READ TABLE itab INDEX 1 TRANSPORTING comparing-a comparing+1(1) comparing(2) COMPARING k INTO wa.",
   "READ TABLE itab INDEX 1 COMPARING into-a into+1(1) into(2) into->v into[] assigning-a INTO DATA(wa).",
 ];
 
@@ -98,6 +100,15 @@ describe("READ TABLE, COMPARING followed by TRANSPORTING", () => {
     const statement = (new Registry().addFile(file).parse().getFirstObject() as ABAPObject).getABAPFiles()[0].getStatements()[0];
     expect(statement.get()).to.be.instanceof(Statements.ReadTable);
     expect(statement.findDirectExpression(Expressions.TransportingFields)?.concatTokens()).to.equal("m");
+  });
+
+  it("COMPARING is not a TRANSPORTING field", () => {
+    const file = new MemoryFile("zfoo.prog.abap", "READ TABLE itab INDEX 1 TRANSPORTING n m COMPARING k l INTO wa.");
+    const statement = (new Registry().addFile(file).parse().getFirstObject() as ABAPObject).getABAPFiles()[0].getStatements()[0];
+    expect(statement.get()).to.be.instanceof(Statements.ReadTable);
+    expect(statement.findDirectExpression(Expressions.TransportingFields)?.concatTokens()).to.equal("n m");
+    expect(statement.findDirectExpressions(Expressions.FieldSub).map(f => f.concatTokens())).to.deep.equal(["k", "l"]);
+    expect(statement.findDirectExpression(Expressions.ReadTableTarget)?.concatTokens()).to.equal("INTO wa");
   });
 });
 

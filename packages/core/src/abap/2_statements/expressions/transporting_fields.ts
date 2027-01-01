@@ -7,7 +7,7 @@ import {FieldLength} from "./field_length";
 
 export class TransportingFields extends Expression {
   public getRunnable(): IStatementRunnable {
-    const fields = plus(seq(stopBeforeAddition("INTO"), FieldSub, opt(FieldOffset), opt(FieldLength)));
+    const fields = plus(seq(stopBeforeAddition("INTO", "COMPARING"), FieldSub, opt(FieldOffset), opt(FieldLength)));
     return altPrio(Dynamic, fields);
   }
 }

@@ -11,6 +11,7 @@ import {CGenericType, CharacterType, CLikeType, CSequenceType, DateType, HexType
   XStringType} from "../../types/basic";
 import {EnumType} from "../../types/basic/enum_type";
 import {TypeUtils} from "../_type_utils";
+import {hasGenericLength} from "../_substring_parameter";
 import {BuiltIn, BuiltinNumericKind} from "../_builtin";
 import {BuiltInCall} from "../_builtin_call";
 import {checkOperandParentheses, isArithmetic, parenthesized, startsWithParenthesis,
@@ -24,8 +25,9 @@ import {IdentifierMeta} from "../../types/_typed_identifier";
 const COMPARISON_OPERATORS = ["=", "EQ", "<>", "NE", "><", "<", "LT", ">", "GT", "<=", "LE", "=<", ">=", "GE", "=>"];
 // the comparison operators for character-like operands
 const CHARACTER_OPERATORS = ["CO", "CN", "CA", "NA", "CS", "NS", "CP", "NP"];
-// the comparison operators for byte-like operands, and those for bit patterns
-const BYTE_OPERATORS = ["BYTE-CO", "BYTE-CN", "BYTE-CA", "BYTE-NA", "BYTE-CS", "BYTE-NS", "O", "Z", "M"];
+// the comparison operators for bit patterns, and all those for byte-like operands
+const BIT_PATTERN_OPERATORS = ["O", "Z", "M"];
+const BYTE_OPERATORS = ["BYTE-CO", "BYTE-CN", "BYTE-CA", "BYTE-NA", "BYTE-CS", "BYTE-NS", ...BIT_PATTERN_OPERATORS];
 
 // their argument is a logical expression, "xsdbool( a = 1 )", which is parsed as a parameter "a" in a method call
 const LOGICAL_ARGUMENT_FUNCTIONS = ["BOOLC", "XSDBOOL"];
@@ -292,14 +294,23 @@ export class Compare {
     return true;
   }
 
-  // both operands of BYTE-CO, O and the other operators for byte-like data are byte-like, with an exception: a
+  // both operands of BYTE-CO, O and the other operators for byte-like data are byte-like, with these exceptions: a
   // numeric built-in function of a data object on the right, "x O xstrlen( y )", takes any elementary operand on the
-  // left, but not a bit expression
+  // left, but not a bit expression. An operand typed "simple" can be compared with a bit expression. Otherwise the
+  // bit pattern, the right operand of O, Z and M, can be a data object of any generic type
   private static checkByteOperands(operator: string, sources: readonly ExpressionNode[],
                                    types: readonly (AbstractType | undefined)[], typeUtils: TypeUtils,
                                    input: SyntaxInput): string | undefined {
     const [left, right] = sources;
-    if (sources.every((s, i) => this.isTableBody(s) === false && typeUtils.isByteLikeForCompare(types[i]))) {
+    const withBitExpression = sources.some(s => this.isBitExpression(s));
+    const isByteLike = (s: ExpressionNode, i: number) => this.isTableBody(s) === false
+      && (withBitExpression ? typeUtils.isByteLikeOperand(types[i]) : typeUtils.isByteLikeForCompare(types[i]));
+    if (sources.every(isByteLike)) {
+      return undefined;
+    } else if (withBitExpression === false
+        && BIT_PATTERN_OPERATORS.includes(operator)
+        && isByteLike(left, 0)
+        && this.isGenericDataObject(right, types[1], input)) {
       return undefined;
     } else if (this.isNumericFunctionOfDataObject(right, input)) {
       if (this.isBitExpression(left)) {
@@ -309,6 +320,13 @@ export class Compare {
       }
     }
     return `${operator} operands must be byte-like (data type X or XSTRING)`;
+  }
+
+  // a field symbol or parameter of a generic type, also in parentheses, but not "COND #( WHEN a = b THEN <simple> )"
+  private static isGenericDataObject(source: ExpressionNode, type: AbstractType | undefined, input: SyntaxInput): boolean {
+    const operand = withoutParentheses(source);
+    const chain = operand.getChildren().length === 1 ? operand.findDirectExpression(Expressions.FieldChain) : undefined;
+    return chain !== undefined && (type?.isGeneric() === true || hasGenericLength(chain, input));
   }
 
   // the operand compared with a character-like expression, "s && s CO i", is converted to text. This is not possible

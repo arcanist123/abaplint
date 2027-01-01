@@ -229,4 +229,117 @@ ENDCLASS.`;
     }
   }
 
+  // the bit pattern on the right of O, Z and M
+  const typed = (type: string, body: string) => runProgram(program(`FIELD-SYMBOLS <fs> TYPE ${type}.
+${body}`)).map(i => i.getMessage());
+  const patterns: [string, boolean][] = [
+    ["any", true],
+    ["data", true],
+    ["simple", true],
+    ["x", true],
+    ["xsequence", true],
+    ["clike", true],
+    ["csequence", true],
+    ["c", true],
+    ["n", true],
+    ["numeric", true],
+    ["p", true],
+    ["decfloat", true],
+    ["ANY TABLE", true],
+    ["INDEX TABLE", true],
+    ["STANDARD TABLE", true],
+    ["hex4", true],
+    ["i", false],
+    ["string", false],
+    ["color", false],
+    ["REF TO data", false],
+    ["REF TO object", false],
+  ];
+  for (const [type, valid] of patterns) {
+    for (const operator of ["O", "Z", "M"]) {
+      it(`${valid ? "ok" : "error"}, x ${operator} <fs> TYPE ${type}`, () => {
+        expect(typed(type, `IF x ${operator} <fs>.\nENDIF.`)).to.deep.equal(valid ? [] : [message(operator)]);
+      });
+    }
+  }
+
+  const simpleOk = [
+    "IF y O <fs>. ENDIF.",
+    "IF xref->* O <fs>. ENDIF.",
+    "IF x_header O <fs>. ENDIF.",
+    "IF lcl=>xstr( ) O <fs>. ENDIF.",
+    "IF ( x ) O ( <fs> ). ENDIF.",
+    "IF x O <fs>+0(1). ENDIF.",
+    "IF NOT x O <fs>. ENDIF.",
+    "IF i = 1 AND ( x O <fs> OR x Z <fs> ). ENDIF.",
+    "CHECK x M <fs>.",
+    "ASSERT x O <fs>.",
+    "WHILE x O <fs>. ENDWHILE.",
+    "DATA(flag) = xsdbool( x O <fs> ).",
+    "i = COND i( WHEN x O <fs> THEN 1 ).",
+    "LOOP AT xtab INTO y WHERE table_line O <fs>. ENDLOOP.",
+    // compared with a bit expression it can be on both sides, also of the other operators
+    "IF x BIT-AND y O <fs>. ENDIF.",
+    "IF <fs> O x BIT-AND y. ENDIF.",
+    "IF <fs> Z BIT-NOT x. ENDIF.",
+    "IF <fs> M bit-set( 1 ). ENDIF.",
+    "IF <fs> O ( x BIT-OR y ). ENDIF.",
+    "IF BIT-NOT <fs> O x. ENDIF.",
+    "IF <fs> BYTE-CO x BIT-AND y. ENDIF.",
+    "IF x BIT-AND y BYTE-CS <fs>. ENDIF.",
+  ];
+  for (const statement of simpleOk) {
+    it("ok, TYPE simple, " + statement, () => {
+      expect(typed("simple", statement)).to.deep.equal([]);
+    });
+  }
+
+  const genericErrors: [string, string, string][] = [
+    ["simple", "O", "<fs> O x"],
+    ["simple", "Z", "<fs> Z <fs>"],
+    ["simple", "M", "( <fs> ) M x"],
+    ["simple", "O", "<fs> O lcl=>xstr( )"],
+    ["simple", "O", "i O <fs>"],
+    ["simple", "O", "c O <fs>"],
+    ["simple", "O", "itab O <fs>"],
+    ["simple", "O", "x_header[] O <fs>"],
+    ["simple", "O", "xstrlen( x ) O <fs>"],
+    ["simple", "O", "x O COND #( WHEN i = 1 THEN <fs> )"],
+    ["simple", "BYTE-CO", "x BYTE-CO <fs>"],
+    ["simple", "BYTE-CS", "<fs> BYTE-CS x"],
+    ["clike", "O", "<fs> O x"],
+    ["clike", "O", "x O <fs> && s"],
+    ["clike", "O", "x BIT-AND y O <fs>"],
+    ["clike", "O", "<fs> O x BIT-AND y"],
+    ["clike", "BYTE-CO", "x BYTE-CO <fs>"],
+    ["c", "O", "<fs> O x"],
+    ["c", "O", "x BIT-AND y O <fs>"],
+    ["c", "BYTE-CA", "x BYTE-CA <fs>"],
+    ["numeric", "O", "<fs> O x"],
+    ["ANY TABLE", "O", "<fs> O x"],
+    ["ANY TABLE", "BYTE-NS", "x BYTE-NS <fs>"],
+  ];
+  for (const [type, operator, condition] of genericErrors) {
+    it(`error, TYPE ${type}, ${condition}`, () => {
+      expect(typed(type, `IF ${condition}.\nENDIF.`)).to.deep.equal([message(operator)]);
+    });
+  }
+
+  it("the bit pattern is a parameter", () => {
+    const abap = `
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    CLASS-METHODS run IMPORTING smp TYPE simple chr TYPE c tab TYPE ANY TABLE.
+ENDCLASS.
+CLASS lcl IMPLEMENTATION.
+  METHOD run.
+    CONSTANTS hex TYPE x LENGTH 1 VALUE '01'.
+    ASSERT hex O smp.
+    ASSERT hex Z chr.
+    ASSERT hex M tab.
+  ENDMETHOD.
+ENDCLASS.`;
+    expect(runProgram(abap).map(i => i.getMessage())).to.deep.equal([]);
+  });
+
 });

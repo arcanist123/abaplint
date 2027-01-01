@@ -27,6 +27,8 @@ export type SyntaxInput = {
   looseSubstring?: INode,
   /** the limits for the offset and length of looseSubstring, instead of the ones of the field */
   substringRange?: SubstringRange,
+  /** the chain of an operand whose offset and length are not compared with the field, see ignoreSubstringBounds */
+  unboundedSubstring?: INode,
   /** the statement is inside a LOOP structure */
   inLoop?: boolean,
   /** the statement is inside any loop structure, LOOP, DO, WHILE, SELECT etc. */

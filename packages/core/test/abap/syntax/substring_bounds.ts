@@ -70,9 +70,9 @@ ${code}`;
     expect(issues[0]?.getMessage()).to.equal("Length 2 exceeds the remaining length 1 of the field");
   });
 
-  it("error, target of WRITE TO", () => {
+  it("ok, target of WRITE TO, see write_to_substring.ts", () => {
     const issues = runProgram(program(`WRITE 'A' TO lv_c5+5.`));
-    expect(issues[0]?.getMessage()).to.equal("Offset 5 is outside the field of length 5");
+    expect(issues).to.deep.equal([]);
   });
 
   it("error, source, offset and length beyond the field", () => {

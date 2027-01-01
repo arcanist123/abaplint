@@ -5,6 +5,7 @@ import {Target} from "../expressions/target";
 import {StatementSyntax} from "../_statement_syntax";
 import {Dynamic} from "../expressions/dynamic";
 import {SyntaxInput} from "../_syntax_input";
+import {ignoreSubstringBounds} from "../expressions/_substring";
 
 export class Submit implements StatementSyntax {
   public runSyntax(node: StatementNode, input: SyntaxInput): void {
@@ -22,7 +23,10 @@ export class Submit implements StatementSyntax {
     }
 
     for (const t of node.findDirectExpressions(Expressions.Dynamic)) {
-      Dynamic.runSyntax(t, input);
+      // with a length nothing is compared with the field, while an offset alone, "(name+12)", has to be inside of it
+      const chain = t.findDirectExpression(Expressions.FieldChain);
+      const hasLength = chain?.findDirectExpression(Expressions.FieldLength) !== undefined;
+      Dynamic.runSyntax(t, chain && hasLength ? ignoreSubstringBounds(input, chain) : input);
     }
 
   }

@@ -1,5 +1,5 @@
 import * as Expressions from "../../2_statements/expressions";
-import {StatementNode} from "../../nodes";
+import {ExpressionNode, StatementNode} from "../../nodes";
 import {Source} from "../expressions/source";
 import {Target} from "../expressions/target";
 import {StatementSyntax} from "../_statement_syntax";
@@ -11,7 +11,7 @@ import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {FieldName} from "../expressions/field_name";
 import {BuiltInCall} from "../_builtin_call";
 import {UTCLongType} from "../../types/basic";
-import {allowLooseSubstring} from "../expressions/_substring";
+import {ignoreSubstringBounds, isFullLength} from "../expressions/_substring";
 
 export class Write implements StatementSyntax {
   public runSyntax(node: StatementNode, input: SyntaxInput): void {
@@ -67,7 +67,7 @@ export class Write implements StatementSyntax {
 
     const target = node.findDirectExpression(Expressions.Target);
     if (target) {
-      const targetType = Target.runSyntax(target, allowLooseSubstring(input, target));
+      const targetType = Target.runSyntax(target, Write.hasUsualBounds(target) ? input : ignoreSubstringBounds(input, target));
       if (new TypeUtils(input.scope).isCharLikeField(targetType) === false) {
         const message = `"${target.concatTokens()}" must be a character-like field (data type C, N, D, or T, got "${
           targetType?.constructor.name}")`;
@@ -75,5 +75,13 @@ export class Write implements StatementSyntax {
       }
     }
 
+  }
+
+  // the length "*" and an expression as the target are not expected to be possible, so these are checked like everywhere else
+  private static hasUsualBounds(target: ExpressionNode): boolean {
+    return target.getChildren().some(isFullLength)
+      || target.findDirectExpression(Expressions.TableExpression) !== undefined
+      || target.findDirectExpression(Expressions.Cast) !== undefined
+      || target.findDirectExpression(Expressions.NewObject) !== undefined;
   }
 }

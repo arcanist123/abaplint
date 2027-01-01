@@ -243,6 +243,28 @@ describe("check_syntax, offset and length behind a field symbol", () => {
     `LOOP AT tab10 ASSIGNING FIELD-SYMBOL(<@>). str = <@>+10(1). ENDLOOP.`,
   ]), BOUNDS);
 
+  check("inline declared from a field symbol without a length, fits every length", numbered([
+    `ASSIGN <gc> TO FIELD-SYMBOL(<@>). r10 = REF #( <@> ).`,
+    `ASSIGN <gc> TO FIELD-SYMBOL(<@>). GET REFERENCE OF <@> INTO r10.`,
+    `ASSIGN <gc> TO FIELD-SYMBOL(<@>). ASSIGN <@> TO <c>.`,
+    `ASSIGN <gx> TO FIELD-SYMBOL(<@>). ASSIGN <@> TO <x>.`,
+    `ASSIGN <gn> TO FIELD-SYMBOL(<@>). ASSIGN <@> TO <n>.`,
+    `ASSIGN <gc> TO FIELD-SYMBOL(<@>). lcl=>c3( <@>+0(3) ).`,
+    `ASSIGN <gc> TO FIELD-SYMBOL(<@>) RANGE <gc>. ASSIGN <@> TO <c>.`,
+    `ASSIGN <lgc> TO FIELD-SYMBOL(<@>). ASSIGN <@> TO <c>.`,
+    `ASSIGN <gc> TO FIELD-SYMBOL(<@>). ASSIGN <@> TO FIELD-SYMBOL(<@_2>). r10 = REF #( <@_2> ).`,
+    `IF i = 1. ASSIGN <gc> TO FIELD-SYMBOL(<@>). ENDIF. ASSIGN <@> TO <c>.`,
+  ]));
+  // the declaration itself is invalid too
+  check("inline declared from a substring, does not fit another length", ["<gc>+0(1)", "<gc>(1)", "<lgc>+0(1)"].flatMap((c, i) => numbered([
+    `ASSIGN ${c} TO FIELD-SYMBOL(<@>). lcl=>c3( <@> ).`,
+    `ASSIGN ${c} TO FIELD-SYMBOL(<@>). r10 = REF #( <@> ).`,
+    `ASSIGN ${c} TO FIELD-SYMBOL(<@>). GET REFERENCE OF <@> INTO r10.`,
+    `ASSIGN ${c} TO FIELD-SYMBOL(<@>). ASSIGN <@> TO <c>.`,
+    `ASSIGN ${c} TO FIELD-SYMBOL(<@>). str = <@>+1(1).`,
+    `ASSIGN ${c} TO FIELD-SYMBOL(<@>). ASSIGN <@> TO FIELD-SYMBOL(<@_2>). ASSIGN <@_2> TO <c>.`,
+  ]).map(s => s.replace(/<z/g, `<y${i}z`))), /./);
+
   const reads = (c: string) => [`f = ${c}.`, `MOVE ${c} TO f.`, `IF f = ${c}. ENDIF.`, `IF ${c} = f. ENDIF.`,
     `APPEND ${c} TO tab.`, `f = CONV #( ${c} ).`, `f = COND #( WHEN i = 1 THEN ${c} ).`];
   check("not longer than the character-like start of a structure",

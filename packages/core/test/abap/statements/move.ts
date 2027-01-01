@@ -581,6 +581,9 @@ const v757dyn = [
   {abap: "result = ref->('comp').", rel: Release.v757},
   {abap: "result = ref->(`comp`).", rel: Release.v757},
   {abap: "result = ref->(comp_name)->*.", rel: Release.v757},
+  {abap: "result = CAST ty( ref )->(comp_name)->*+1(2).", rel: Release.v757},
+  {abap: "result = obj->meth( )->(comp_name)->*(2).", rel: Release.v757},
+  {abap: "result = obj->meth( )-(comp_name)->*+1.", rel: Release.v757},
   {abap: "result = struc-(comp_name).", rel: Release.v757},
   {abap: "result = struc-(comp_name)->*.", rel: Release.v757},
   {abap: "result = struc-('comp')->*.", rel: Release.v757},
@@ -899,3 +902,19 @@ statementExpectFail([
   "n = CAST ty( ref )->*-comp+1(2)+1(1).",
   "n = CAST ty( ref )->*+1(2)-comp.",
 ], "MOVE dereferenced CAST");
+
+// an offset and length is possible behind "->*" only, and nothing else can follow it
+statementExpectFail(["CAST ty( ref )", "meth( )", "CAST ty( ref )->*-ref"].flatMap(front => [
+  `n = ${front}->(name)+1(2).`,
+  `n = ${front}->(name)(2).`,
+  `n = ${front}->(name)->*+1(2)->(name).`,
+  `n = ${front}->(name)->*+1(2)+1(1).`,
+  `n = ${front}->(name)->*-comp.`,
+  `n = ${front}->(name)->*-comp+1(2).`,
+  `n = ${front}->(name)->*->attr.`,
+  `n = ${front}->(name)->*->*.`,
+  `n = ${front}->(name)->*[].`,
+  `n = ${front}->(name)->*->(name).`,
+  `n = ${front}->(name)->*-(name).`,
+  `n = ${front}->(name)->* +1(2).`,
+]), "MOVE behind a dynamic component");

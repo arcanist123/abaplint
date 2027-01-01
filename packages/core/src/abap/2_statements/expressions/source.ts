@@ -1,4 +1,4 @@
-import {ver, seq, tok, altPrio, optPrio, regex, Expression, starPrio, star, plusPrio, AlsoIn} from "../combi";
+import {ver, seq, tok, altPrio, optPrio, regex, Expression, starPrio, plusPrio, AlsoIn} from "../combi";
 import {WParenLeftW, WParenRightW, WDashW, ParenLeftW, WPlus, WPlusW, Dash, ParenRightW, ParenLeft} from "../../1_lexer/tokens";
 import {CondBody, SwitchBody, ComponentChain, FieldChain, ReduceBody, TypeNameOrInfer, Cast,
   MethodCallChain, ArithOperator, Cond, Constant, StringTemplate, ConvBody, CorrespondingBody, ValueBody, FilterBody, Arrow, Let,
@@ -20,18 +20,23 @@ export class Source extends Expression {
     const attr = seq(Arrow, AttributeChain);
     const deref = optPrio(ver(Release.v756, Dereference));
 
-// below v756 "->*" directly after a functional method call is a syntax error, CAST can be dereferenced
-    const dynChain = star(seq(altPrio(dynAttr(), dynComp()), optPrio(Dereference)));
+    const substring = altPrio(seq(FieldOffset, optPrio(FieldLength)), FieldLength);
 
+// what a dynamic name gives is generic, so "->*" ends the chain, and only an offset and length can follow, "->(name)->*+1(2)".
+// Directly behind the name an offset and length is not possible
+    const dynName = altPrio(dynAttr(), dynComp());
+    const dynEnd = optPrio(seq(Dereference, optPrio(substring)));
+    const dynChain = optPrio(seq(plusPrio(dynName), dynEnd));
+
+// below v756 "->*" directly after a functional method call is a syntax error, CAST can be dereferenced.
 // the data object behind "->*": a component, an offset and length, or an attribute if it is a reference itself
     const dereferenced = seq(plusPrio(Dereference),
                              optPrio(altPrio(comp,
                                              attr,
                                              TableBody,
-                                             seq(FieldOffset, optPrio(FieldLength)),
-                                             FieldLength)));
+                                             substring)));
 // a dynamic name is possible behind a reference only, "->*-ref->(name)" but not "->*-(name)"
-    const castDeref = seq(Cast, dereferenced, optPrio(seq(dynAttr(), optPrio(Dereference), dynChain)));
+    const castDeref = seq(Cast, dereferenced, optPrio(seq(dynAttr(), starPrio(dynName), dynEnd)));
 
     const afterMethod = seq(optPrio(altPrio(attr, comp)), optPrio(ver(Release.v756, dereferenced)), dynChain);
     const method = seq(MethodCallChain, afterMethod);

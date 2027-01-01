@@ -70,8 +70,8 @@ export class ModifyInternal implements StatementSyntax {
           return;
         }
       } else if (targetType instanceof StructureType) {
-        // it might originate from a TABLES statement
-        if (target.concatTokens().toUpperCase() !== targetType.getDDICName()) {
+        // it might originate from a TABLES statement, "TABLES *ztab" declares an additional work area
+        if (target.concatTokens().toUpperCase().replace(/^!?\*?/, "") !== targetType.getDDICName()) {
           const message = "Not an internal table";
           input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
           return;

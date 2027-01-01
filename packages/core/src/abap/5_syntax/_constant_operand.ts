@@ -43,6 +43,19 @@ export function findConstant(field: ExpressionNode, input: SyntaxInput): TypedId
 /** The number a constant, or a component of a structured one, stands for. Undefined for a variable,
  * and if the value is not known or not a whole number without sign */
 export function constantNumber(field: ExpressionNode, input: SyntaxInput): number | undefined {
+  const text = wholeNumber(field, input);
+  return text === undefined || text.includes("-") ? undefined : Number(text);
+}
+
+/** A constant, or a component of a structured one, with a value below zero, "-4", or "4-" in quotes.
+ * False for a variable, and if the value is not known or not a whole number */
+export function isNegativeConstant(field: ExpressionNode, input: SyntaxInput): boolean {
+  const text = wholeNumber(field, input);
+  return text !== undefined && text.includes("-") && /[1-9]/.test(text);
+}
+
+// the value of a constant as it is written, without quotes, undefined if it is not a whole number
+function wholeNumber(field: ExpressionNode, input: SyntaxInput): string | undefined {
   const constant = findConstant(field, input);
   if (constant === undefined) {
     return undefined;
@@ -56,15 +69,15 @@ export function constantNumber(field: ExpressionNode, input: SyntaxInput): numbe
   if (typeof value !== "string") {
     return undefined;
   }
-  const digits = value.match(/^(['`]?)(\d+)\1$/)?.[2];
-  if (digits === undefined) {
+  const text = value.match(/^(['`]?)(-?\d+|\d+-)\1$/)?.[2];
+  if (text === undefined) {
     return undefined;
   } else if (type instanceof CharacterType || type instanceof NumericType) {
-    // a longer value does not fit the constant
-    return digits.length <= type.getLength() ? Number(digits) : undefined;
+    // a longer value does not fit the constant, and a numeric text has no sign
+    return text.length <= type.getLength() && !(type instanceof NumericType && text.includes("-")) ? text : undefined;
   } else if (type instanceof IntegerType || type instanceof Integer8Type || type instanceof StringType
       || (type instanceof PackedType && type.getDecimals() === 0)) {
-    return Number(digits);
+    return text;
   }
   // eg. the digits of a byte-like constant are hexadecimal
   return undefined;

@@ -7,12 +7,13 @@ import {Dash, ParenLeft} from "../1_lexer/tokens";
 import {characterLikeLength, characterStartLength} from "./_character_start";
 import {FieldChain} from "./expressions/field_chain";
 import {FieldLength} from "./expressions/field_length";
-import {isNegativeNumber, partType} from "./expressions/_substring";
+import {isNegativeOffsetOrLength, partType} from "./expressions/_substring";
 import {SyntaxInput, syntaxIssue} from "./_syntax_input";
 import {hasGenericLengthFieldSymbol} from "./_typing_check";
 
-/** A negative number as the offset or length, "c+-4(1)", is only parsed for the source of ASSIGN. This reports it in the forms of
- * ASSIGN that are not expected to take an offset or length at all, and without a length behind a static data object.
+/** A negative number as the offset or length, "c+-4(1)", is only parsed for the source of ASSIGN, a constant with a
+ * negative value, "c+neg(1)", stands for the same. This reports both in the forms of ASSIGN that are not expected to take an
+ * offset or length at all, and without a length behind a static data object.
  * isOutsideRange: the source is not a part of the data object behind RANGE. The limits of the field and of RANGE are checked with
  * the substring itself. To be called after the syntax of the source */
 export function checkNegativeSubstring(statement: StatementNode, source: ExpressionNode | undefined, isOutsideRange: boolean,
@@ -20,7 +21,7 @@ export function checkNegativeSubstring(statement: StatementNode, source: Express
   const chain = source?.findDirectExpression(Expressions.FieldChain);
   const offset = chain?.findDirectExpression(Expressions.FieldOffset);
   const length = chain?.findDirectExpression(Expressions.FieldLength);
-  const negative = [offset, length].find(n => n !== undefined && isNegativeNumber(n));
+  const negative = [offset, length].find(n => n !== undefined && isNegativeOffsetOrLength(n, input));
   if (source === undefined || chain === undefined || negative === undefined) {
     return;
   }
@@ -48,15 +49,16 @@ export function checkNegativeSubstring(statement: StatementNode, source: Express
 }
 
 /** The type of "c+-4(1)" or "c(-1)", if the length is known, it must fit the field symbol like the one of a substring outside of
- * a parameter. "type" is the one of the source. Undefined without a negative number, and for a generic field */
+ * a parameter. "type" is the one of the source. Undefined without a negative number or constant, and for a generic field */
 export function negativeSubstringType(source: ExpressionNode | undefined, type: AbstractType | undefined,
                                       input: SyntaxInput): AbstractType | undefined {
   const chain = source?.findDirectExpression(Expressions.FieldChain);
+  const offsetNode = chain?.findDirectExpression(Expressions.FieldOffset);
   const lengthNode = chain?.findDirectExpression(Expressions.FieldLength);
   const length = lengthNode ? FieldLength.value(lengthNode, input) : undefined;
   const field = chain ? FieldChain.fieldOfSubstring(chain) : undefined;
   if (source === undefined || chain === undefined || length === undefined || field === undefined
-      || chain.getChildren().some(isNegativeNumber) === false
+      || [offsetNode, lengthNode].some(n => n !== undefined && isNegativeOffsetOrLength(n, input)) === false
       || field.isGeneric() || hasGenericLengthFieldSymbol(source, input)) {
     return undefined;
   } else if (length > 0 && (field instanceof CharacterType || field instanceof HexType || field instanceof NumericType

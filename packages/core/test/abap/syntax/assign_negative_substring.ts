@@ -8,6 +8,7 @@ const DECLARATIONS = `REPORT zfoo.
 CLASS lcl DEFINITION.
   PUBLIC SECTION.
     CLASS-DATA sc TYPE c LENGTH 4.
+    CONSTANTS neg TYPE i VALUE -4.
 ENDCLASS.
 CLASS lcl IMPLEMENTATION.
 ENDCLASS.
@@ -22,6 +23,9 @@ DATA itab TYPE STANDARD TABLE OF ty_f WITH EMPTY KEY.
 DATA head TYPE STANDARD TABLE OF ty_f WITH HEADER LINE.
 DATA: ref TYPE REF TO ty_f, rc TYPE REF TO ty_c4, rd TYPE REF TO data.
 CONSTANTS: neg TYPE i VALUE -4, one TYPE i VALUE 1, kf TYPE ty_f VALUE 'A'.
+CONSTANTS: eight TYPE i VALUE 8, n8 TYPE int8 VALUE -4, np TYPE p LENGTH 3 VALUE -4, nq TYPE i VALUE '-4', other TYPE i VALUE neg.
+CONSTANTS: c1 TYPE c LENGTH 2 VALUE '-4', c2 TYPE c LENGTH 2 VALUE '4-', nt TYPE n LENGTH 2 VALUE '-4', ns TYPE string VALUE \`-4\`.
+CONSTANTS: BEGIN OF k, neg TYPE i VALUE -4, END OF k.
 FIELD-SYMBOLS: <c> TYPE c, <any> TYPE any, <f> TYPE ty_f, <c4> TYPE ty_c4, <c1> TYPE ty_c1, <n1> TYPE ty_n1, <i> TYPE i.
 FORM foo USING p TYPE ty_f q TYPE ty_c4 g TYPE c.
 `;
@@ -292,6 +296,118 @@ describe("syntax, ASSIGN with a negative number as the offset or length", () => 
     `ASSIGN <c>+-1(1) TO FIELD-SYMBOL(<new2>).`,
     `ASSIGN c(-1) TO FIELD-SYMBOL(<new3>).`,
   ], /not possible/);
+
+  check("accepted, a negative constant", [
+    `ASSIGN c+neg(8) TO <any>.`,
+    `ASSIGN c+neg(9) TO <any>.`,
+    `ASSIGN c+neg(400) TO <any>.`,
+    `ASSIGN c+neg(eight) TO <any>.`,
+    `ASSIGN c+neg(one) TO <any>.`,
+    `ASSIGN c+neg(off) TO <any>.`,
+    `ASSIGN c+neg(0) TO <any>.`,
+    `ASSIGN c+neg(*) TO <any>.`,
+    `ASSIGN c+neg(neg) TO <any>.`,
+    `ASSIGN c(neg) TO <any>.`,
+    `ASSIGN c+1(neg) TO <any>.`,
+    `ASSIGN c+5(neg) TO <any>.`,
+    `ASSIGN c+off(neg) TO <any>.`,
+    `ASSIGN c+n8(8) TO <any>.`,
+    `ASSIGN c+np(8) TO <any>.`,
+    `ASSIGN c+nq(8) TO <any>.`,
+    `ASSIGN c+other(8) TO <any>.`,
+    `ASSIGN c+c1(8) TO <any>.`,
+    `ASSIGN c+c2(8) TO <any>.`,
+    `ASSIGN c+nt(8) TO <any>.`,
+    `ASSIGN c+ns(8) TO <any>.`,
+    `ASSIGN c+k-neg(8) TO <any>.`,
+    `ASSIGN c+lcl=>neg(8) TO <any>.`,
+    `ASSIGN n+neg(8) TO <any>.`,
+    `ASSIGN d+neg(13) TO <any>.`,
+    `ASSIGN x+neg(9) TO <any>.`,
+    `ASSIGN f+neg(8) TO <any>.`,
+    `ASSIGN m+neg(4) TO <any>.`,
+    `ASSIGN f-b+neg(9) TO <any>.`,
+    `ASSIGN ref->b+neg(8) TO <any>.`,
+    `ASSIGN rc->*+neg(8) TO <any>.`,
+    `ASSIGN head-b+neg(8) TO <any>.`,
+    `ASSIGN lcl=>sc+neg(8) TO <any>.`,
+    `ASSIGN kf-b+neg(8) TO <any>.`,
+    `ASSIGN <c>+neg(8) TO <any>.`,
+    `ASSIGN <c4>+neg(8) TO <any>.`,
+    `ASSIGN <f>-b+neg(8) TO <any>.`,
+    `ASSIGN <c4>+neg TO <any>.`,
+    `ASSIGN q+neg(8) TO <any>.`,
+    `ASSIGN q+neg(9) TO <any>.`,
+    `ASSIGN f-b+neg(4) TO <any> RANGE f.`,
+    `ASSIGN f-b+neg(eight) TO <any> RANGE f.`,
+    `ASSIGN f+neg(8) TO <any> RANGE f.`,
+    `ASSIGN c+neg(8) TO <c>.`,
+    `ASSIGN c+neg(4) TO <c4>.`,
+    `ASSIGN c+neg(off) TO <c4>.`,
+    `ASSIGN c+neg(1) TO <c1>.`,
+    `ASSIGN c+neg(8) TO <any> CASTING TYPE ty_c4.`,
+    `ASSIGN c+neg(8) TO <any> CASTING TYPE c.`,
+    `ASSIGN <c>+neg(1) TO <any> CASTING TYPE ty_c4.`,
+    `ASSIGN f-b+neg(4) TO <c4> CASTING RANGE f.`,
+  ]);
+
+  check("a negative constant, outside of the field or structure", [
+    `ASSIGN f+neg(9) TO <any>.`,
+    `ASSIGN f+neg(13) TO <any>.`,
+    `ASSIGN m+neg(5) TO <any>.`,
+    `ASSIGN <f>+neg(9) TO <any>.`,
+    `ASSIGN c+4(8) TO <any>.`,
+    `ASSIGN c(8) TO <any>.`,
+  ], /exceeds|outside the field|outside of the structure/);
+
+  check("a negative constant, an offset without a length", [
+    `ASSIGN c+neg TO <any>.`,
+    `ASSIGN c+c2 TO <any>.`,
+    `ASSIGN f-b+neg TO <any>.`,
+    `ASSIGN ref->b+neg TO <any>.`,
+    `ASSIGN q+neg TO <any>.`,
+  ], /an offset needs a length/);
+
+  check("a negative constant, the substring does not fit", [
+    `ASSIGN c+neg(8) TO <c4>.`,
+    `ASSIGN c+neg(eight) TO <c4>.`,
+    `ASSIGN c+neg(1) TO <c4>.`,
+    `ASSIGN c+neg(8) TO <f>.`,
+    `ASSIGN n+neg(1) TO <c1>.`,
+    `ASSIGN q+neg(1) TO <c4>.`,
+    `ASSIGN <f>-b+neg(8) TO <c4>.`,
+    `ASSIGN c+neg(8) TO <any> CASTING TYPE ty_f.`,
+    `ASSIGN c+neg(8) TO <f> CASTING.`,
+    `ASSIGN c+neg(1) TO <any> CASTING TYPE ty_c4.`,
+  ], /does not fit/);
+
+  check("a negative constant, forms of ASSIGN without an offset or length", [
+    `ASSIGN c+neg(8) TO FIELD-SYMBOL(<new1>).`,
+    `ASSIGN c(neg) TO FIELD-SYMBOL(<new2>).`,
+    `ASSIGN c+neg(8) TO <any> ELSE UNASSIGN.`,
+    `ASSIGN <c>+neg(1) TO <any> ELSE UNASSIGN.`,
+    `ASSIGN c+lcl=>neg(8) TO <any> ELSE UNASSIGN.`,
+  ], /not possible/);
+
+  check("a negative constant, not a part of the data object behind RANGE", [
+    `ASSIGN c+neg(8) TO <any> RANGE f.`,
+    `ASSIGN ref->b+neg(1) TO <any> RANGE ref->*.`,
+  ], /not a part of the data object behind RANGE/);
+
+  check("a negative constant, WRITE TO and SUBMIT", [
+    `WRITE 'A' TO c+neg(1).`,
+    `WRITE 'A' TO c+neg(8).`,
+    `WRITE 'A' TO c(neg).`,
+    `SUBMIT (c+neg(1)).`,
+    `SUBMIT (c+neg(8)).`,
+  ]);
+
+  check("a negative constant does not make the field longer elsewhere", [
+    `s = c+neg(8).`,
+    `CLEAR c+neg(8).`,
+    `WRITE c+neg(8).`,
+    `GET REFERENCE OF c+neg(8) INTO rd.`,
+  ], /exceeds/);
 
   it("parser error for a blank, a second sign, a name with a minus, and everywhere else", () => {
     const valid = [

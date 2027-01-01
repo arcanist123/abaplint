@@ -112,7 +112,12 @@ export class Assign implements StatementSyntax {
         FSTarget.runSyntax(target, input, AnyType.get());
       } else {
         const chain = theSource?.findDirectExpression(Expressions.FieldChain);
-        FSTarget.runSyntax(target, input, sourceType, chain !== undefined && hasGenericLength(chain, input));
+        // an inline declaration is not possible for a substring, it does not take over the unknown length
+        const genericLength = chain !== undefined
+          && chain.findDirectExpression(Expressions.FieldOffset) === undefined
+          && chain.findDirectExpression(Expressions.FieldLength) === undefined
+          && hasGenericLength(chain, input);
+        FSTarget.runSyntax(target, input, sourceType, genericLength);
         if (Assign.isTypingChecked(node, assignSource, input) && checkFieldSymbolTyping(target, sourceType, input)) {
           return;
         }

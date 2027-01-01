@@ -1748,12 +1748,16 @@ export class TypeUtils {
    * the same built-in type: the field symbol has the length of what it points to, which is only known at runtime, so it fits
    * every length. The type is the type of the node, the node is an actual parameter */
   public fitsAnyLength(node: ExpressionNode, type: AbstractType | undefined, parameter: AbstractType | undefined): boolean {
-    const sameType = (type instanceof CharacterType && parameter instanceof CharacterType)
+    return TypeUtils.isSameIgnoringLength(type, parameter)
+      && this.scope.findVariable(node.concatTokens())?.getMeta().includes(IdentifierMeta.GenericLength) === true;
+  }
+
+  /** true if both are of the same built-in type c, n, x or p, the lengths and decimals may differ */
+  public static isSameIgnoringLength(type: AbstractType | undefined, parameter: AbstractType | undefined): boolean {
+    return (type instanceof CharacterType && parameter instanceof CharacterType)
       || (type instanceof NumericType && parameter instanceof NumericType)
       || (type instanceof HexType && parameter instanceof HexType)
       || (type instanceof PackedType && parameter instanceof PackedType);
-    return sameType
-      && this.scope.findVariable(node.concatTokens())?.getMeta().includes(IdentifierMeta.GenericLength) === true;
   }
 
   // a variable, a constant, an attribute, a component or a field symbol, without offset, length, table

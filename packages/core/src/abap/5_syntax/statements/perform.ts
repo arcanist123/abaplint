@@ -149,7 +149,9 @@ export class Perform implements StatementSyntax {
         assignable = structureTyping
           // the length is only known at runtime, the structure is checked there
           ? genericLength === true || typeUtils.isAssignableStructureTyping(type, parameter.getType(), source)
-          : typeUtils.isAssignableStrict(type, parameter.getType(), source);
+          // the same for a parameter with the same built-in type
+          : (genericLength === true && TypeUtils.isSameIgnoringLength(type, parameter.getType()))
+            || typeUtils.isAssignableStrict(type, parameter.getType(), source);
       }
       if (assignable === false) {
         const message = `PERFORM parameter type not compatible, ${parameter.getName()}`;

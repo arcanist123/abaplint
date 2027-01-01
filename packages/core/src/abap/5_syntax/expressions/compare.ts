@@ -5,6 +5,7 @@ import {InitialOperand} from "../_initial_operand";
 import {MethodCallChain} from "./method_call_chain";
 import {SourceFieldSymbol} from "./source_field_symbol";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
+import {fitsStructureAtRuntime} from "../_substring_parameter";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {CGenericType, CharacterType, CLikeType, CSequenceType, DateType, HexType, NGenericType, NumericType,
   StringType, StructureType, TableType, TimeType, UnknownType, UTCLongType, VoidType, XGenericType, XSequenceType,
@@ -115,7 +116,7 @@ export class Compare {
     const compareOperator = node.findDirectExpression(Expressions.CompareOperator)?.concatTokens().toUpperCase();
 
     if (this.lacksComparisonType(node, sourceTypes, typeUtils)
-        || this.isStructureFieldMismatch(compareOperator, sourceTypes)) {
+        || this.isStructureFieldMismatch(compareOperator, sources, sourceTypes, input)) {
       input.issues.push(syntaxIssue(input, node.getFirstToken(), "Incompatible types for comparison"));
     } else if (compareOperator !== undefined
         && CHARACTER_OPERATORS.includes(compareOperator)
@@ -205,13 +206,17 @@ export class Compare {
     return undefined;
   }
 
-  // a structure compared with an elementary field follows the conversion rule, see TypeUtils.structureFitsField
-  private static isStructureFieldMismatch(operator: string | undefined, types: readonly (AbstractType | undefined)[]): boolean {
+  // a structure compared with an elementary field follows the conversion rule, see TypeUtils.structureFitsField. A
+  // substring whose length is only known at runtime, "struct = txt+1(len)", can fit, see fitsStructureAtRuntime
+  private static isStructureFieldMismatch(operator: string | undefined, sources: readonly ExpressionNode[],
+                                          types: readonly (AbstractType | undefined)[], input: SyntaxInput): boolean {
     if (operator === undefined || COMPARISON_OPERATORS.includes(operator) === false || types.length !== 2) {
       return false;
     }
     const fits = TypeUtils.structureFitsField(types[0], types[1]) ?? TypeUtils.structureFitsField(types[1], types[0]);
-    return fits === false;
+    return fits === false
+      && fitsStructureAtRuntime(withoutParentheses(sources[0]), types[1], input) === false
+      && fitsStructureAtRuntime(withoutParentheses(sources[1]), types[0], input) === false;
   }
 
   // the operand of IS [NOT] INITIAL, see InitialOperand

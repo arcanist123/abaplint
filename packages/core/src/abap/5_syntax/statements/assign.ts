@@ -13,6 +13,7 @@ import {LanguageVersion, Release, releaseAtLeast} from "../../../version";
 import {allowLooseSubstring} from "../expressions/_substring";
 import {assignRange} from "../_assign_range";
 import {assignParameterRange, checkAssignParameter} from "../_assign_parameter";
+import {checkNegativeSubstring, negativeSubstringType} from "../_assign_negative";
 import {hasGenericLength} from "../_substring_parameter";
 import {TableExpression} from "../expressions/table_expression";
 
@@ -61,10 +62,12 @@ export class Assign implements StatementSyntax {
         return;
       }
       parameterRange = theSource && range === undefined ? assignParameterRange(node, theSource, input) : undefined;
-      const sourceInput = theSource && isComponent === false
-        ? allowLooseSubstring(input, theSource, range ? assignRange(theSource, range, rangeType, input) : parameterRange)
-        : input;
+      const limits = theSource && range ? assignRange(theSource, range, rangeType, input) : parameterRange;
+      const sourceInput = theSource && isComponent === false ? allowLooseSubstring(input, theSource, limits) : input;
       sourceType = Source.runSyntax(theSource, sourceInput, undefined, false, isComponent === false);
+      if (isComponent === false) {
+        checkNegativeSubstring(node, theSource, range !== undefined && limits === undefined, input);
+      }
       if (secondAssign?.concatTokens() === "->"
           && thirdAssign?.get() instanceof Expressions.Dynamic
           && sourceType?.isGeneric() === true
@@ -125,8 +128,9 @@ export class Assign implements StatementSyntax {
       likeType = s === like ? type : likeType;
     }
 
-    if (parameterRange?.outside) {
-      checkAssignParameter(node, theSource, sourceType, likeType, input);
+    const negativeType = isComponent ? undefined : negativeSubstringType(theSource, sourceType, input);
+    if (parameterRange?.outside || negativeType) {
+      checkAssignParameter(node, theSource, negativeType ?? sourceType, likeType, input);
     }
   }
 

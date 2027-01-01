@@ -100,7 +100,10 @@ export function characterStartSubstring(
         return error("Length " + fixed);
       }
       return new CharacterType(start);
-    } else if (offset >= start || (offset > 0 && lengthNode === undefined && total === undefined)) {
+    } else if (offset < 0 && !(lengthNode && isFullLength(lengthNode))) {
+      // a negative number, only parsed for the source of ASSIGN, does not make the rest longer, as it does for a field
+      return new CharacterType(start);
+    } else if (offset < 0 || offset >= start || (offset > 0 && lengthNode === undefined && total === undefined)) {
       // without a length, a static offset takes the length of the whole structure
       return error("Offset " + offset);
     } else if (offset === 0 && total !== undefined) {
@@ -111,7 +114,7 @@ export function characterStartSubstring(
   }
 
   // a length without offset, after an offset the context is not the structure any more
-  if (length === undefined) {
+  if (length === undefined || length < 0) {
     return new CharacterType(start);
   } else if (length === total) {
     return context;

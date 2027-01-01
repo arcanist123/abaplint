@@ -45,16 +45,20 @@ function rangeSubstring(context: AbstractType | undefined, whole: AbstractType |
                         input: SyntaxInput): AbstractType | undefined {
   const range = input.substringRange;
   const lengthNode = chain.find(c => c.get() instanceof Expressions.FieldLength);
-  if (range === undefined || isLoose(node, input) === false || whole instanceof StructureType
+  const isNegative = chain.some(isNegativeNumber);
+  if (range === undefined || isLoose(node, input) === false
+      || (whole instanceof StructureType && isNegative === false)
       || lengthNode === undefined || isFullLength(lengthNode)
       || !(context instanceof CharacterType || context instanceof NumericType || context instanceof DateType
-        || context instanceof TimeType || context instanceof HexType)) {
+        || context instanceof TimeType || context instanceof HexType || context instanceof StructureType)) {
     return undefined;
   }
   if (node === lengthNode && leavesRange(range, context, chain)) {
     const message = "The offset and length are outside of the data object behind RANGE";
     input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
     return VoidType.get(CheckSyntaxKey);
+  } else if (whole instanceof StructureType) {
+    return undefined;
   }
   const outside: SyntaxInput = {...input, issues: []};
   const type = substringType(context, offset, length, node, chain, outside);
@@ -66,17 +70,38 @@ function rangeSubstring(context: AbstractType | undefined, whole: AbstractType |
   return node === lengthNode && length !== undefined ? partType(context, length, length + 1) : context;
 }
 
+/** a number with a minus as the offset or length, which is only parsed for the source of ASSIGN */
+export function isNegativeNumber(node: INode): boolean {
+  return node instanceof ExpressionNode
+    && ((node.get() instanceof Expressions.FieldOffset && FieldOffset.isNegativeNumber(node))
+      || (node.get() instanceof Expressions.FieldLength && FieldLength.isNegativeNumber(node)));
+}
+
+// Nothing is compared if the length is a name. The offset, the length and the sum of both each have to be inside, also the
+// length by itself: with b behind a of four characters each, "f-b+-4(5) RANGE f" is outside
 function leavesRange(range: SubstringRange, context: AbstractType, chain: readonly INode[]): boolean {
-  // the number in "+4" and "(1)", undefined for a name
-  const [offset, length] = [/^\+(\d+)$/, /^\((\d+)\)$/].map(pattern => {
+  // the number in "+4", "+-4" and "(1)", undefined for a name
+  const [offset, length] = [/^\+(-?\d+)$/, /^\((-?\d+)\)$/].map(pattern => {
     const found = chain.map(c => c instanceof ExpressionNode ? c.concatTokens().match(pattern) : null).find(m => m !== null);
     return found ? parseInt(found[1], 10) : undefined;
   });
+  if (length === undefined) {
+    return false;
+  }
   const size = context instanceof HexType ? 1 : 2;
-  return range.bytes !== undefined && length !== undefined && ((offset ?? 0) + length) * size > range.bytes;
+  const {bytes = Infinity, bytesBefore = Infinity} = range;
+  return [offset ?? 0, length, (offset ?? 0) + length].some(n => n * size > bytes || -n * size > bytesBefore);
+}
+
+// An offset behind the field with a negative number as the length, "c4+5(-1)", only the sum of both is compared with the field
+function endsInside(offset: number, fieldLength: number, chain: readonly INode[], input: SyntaxInput): boolean {
+  const lengthNode = chain.find(c => c.get() instanceof Expressions.FieldLength);
+  return lengthNode instanceof ExpressionNode && FieldLength.isNegativeNumber(lengthNode)
+    && offset + FieldLength.value(lengthNode, input)! <= fieldLength;
 }
 
 // The type of a substring with a static offset or length, used for reading and writing positions.
+// A negative number, only parsed for the source of ASSIGN, makes the rest of the field behind the offset longer.
 // On a character or byte field of fixed length the substring must lie inside the field, else it is
 // a syntax error, unless the offset or length is a variable: then the bounds are left to the runtime.
 // Other types, a dynamic offset or length and "*" (undefined) are left alone.
@@ -137,9 +162,11 @@ export function substringType(
   }
   const fieldLength = context instanceof DateType ? 8 : context instanceof TimeType ? 6 : context.getLength();
 
-  if (offset !== undefined && offset > 0) {
+  if (offset !== undefined && offset < 0) {
+    return partType(context, fieldLength - offset, fieldLength);
+  } else if (offset !== undefined && offset > 0) {
     if (offset >= fieldLength) {
-      if (hasVariablePart(chain, input)) {
+      if (hasVariablePart(chain, input) || endsInside(offset, fieldLength, chain, input)) {
         return context;
       }
       const message = `Offset ${offset} is outside the field of length ${fieldLength}`;
@@ -243,7 +270,7 @@ export function numericByteLength(context: AbstractType | undefined): number | u
 
 // a substring of the given length, of a numeric text, date or time field it has type n,
 // the whole field, eg. "d+0(8)", is the field itself
-function partType(context: AbstractType, length: number, fieldLength: number): AbstractType {
+export function partType(context: AbstractType, length: number, fieldLength: number): AbstractType {
   if (context instanceof CharacterType) {
     return new CharacterType(length);
   } else if (context instanceof HexType) {

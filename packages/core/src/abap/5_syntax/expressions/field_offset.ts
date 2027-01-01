@@ -16,9 +16,14 @@ export class FieldOffset {
     return this.value(node, input);
   }
 
-  /** the offset given by a number or a constant, undefined for a variable */
+  /** the offset given by a number or a constant, undefined for a variable. Negative for a number with a minus, "+-4" */
   public static value(node: ExpressionNode, input: SyntaxInput): number | undefined {
     const field = node.findDirectExpression(Expressions.SimpleFieldChain2);
-    return field ? constantNumber(field, input) : parseInt(node.getLastToken().getStr(), 10);
+    return field ? constantNumber(field, input) : parseInt(node.concatTokens().substring(1), 10);
+  }
+
+  /** a number with a minus, which is only parsed for the source of ASSIGN */
+  public static isNegativeNumber(node: ExpressionNode): boolean {
+    return node.concatTokens().startsWith("+-");
   }
 }

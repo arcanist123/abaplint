@@ -17,7 +17,7 @@ export class FieldLength {
     return this.value(node, input);
   }
 
-  /** the length given by a number or a constant, undefined for a variable and for "*" */
+  /** the length given by a number or a constant, undefined for a variable and for "*". Negative for a number with a minus, "(-4)" */
   public static value(node: ExpressionNode, input: SyntaxInput): number | undefined {
     const field = node.findDirectExpression(Expressions.SimpleFieldChain2);
     if (field) {
@@ -25,8 +25,12 @@ export class FieldLength {
     } else if (this.isFull(node)) {
       return undefined;
     }
-    const children = node.getChildren();
-    return parseInt(children[children.length - 2].getLastToken().getStr(), 10);
+    return parseInt(node.concatTokens().substring(1), 10);
+  }
+
+  /** a number with a minus, which is only parsed for the source of ASSIGN */
+  public static isNegativeNumber(node: ExpressionNode): boolean {
+    return node.concatTokens().startsWith("(-");
   }
 
   /** the length "*", the rest of the field */

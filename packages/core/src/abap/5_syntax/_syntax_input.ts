@@ -8,9 +8,10 @@ import {AbstractType} from "../types/basic/_abstract_type";
 
 export const CheckSyntaxKey = "check_syntax";
 
-/** the memory area behind RANGE of ASSIGN, or of a formal parameter, "bytes" is its length from the start of the source on,
- * undefined if not known. "outside" is set by the check if the substring leaves the field */
-export type SubstringRange = {bytes?: number, outside?: boolean};
+/** the memory area behind RANGE of ASSIGN, or of a formal parameter: "bytes" is its length from the start of the source on,
+ * "bytesBefore" the length of what is in front of the source, both are undefined if not known. "outside" is set by the check
+ * if the substring leaves the field */
+export type SubstringRange = {bytes?: number, bytesBefore?: number, outside?: boolean};
 
 // note: these typically doesnt change during the traversal
 // so nothing to garbage collect

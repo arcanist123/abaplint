@@ -17,6 +17,7 @@ import {CheckSyntaxKey, SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {AssertError} from "../assert_error";
 import {TypedIdentifier} from "../../types/_typed_identifier";
 import {CreateObject} from "../statements/create_object";
+import {setFormalParameterType} from "../_generic_conv";
 
 export class NewObject {
   public static runSyntax(node: ExpressionNode, input: SyntaxInput, targetType: AbstractType | undefined): AbstractType {
@@ -224,6 +225,7 @@ export class NewObject {
         input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
         return;
       }
+      setFormalParameterType(source, type);
       const sourceType = Source.runSyntax(source, input, type);
       if (isSourceCompatible(source, sourceType, type, input) === false) {
         const message = `NEW parameter type not compatible`;

@@ -23,13 +23,10 @@ function isInferredConstructor(operand: ExpressionNode): boolean {
     && operand.findDirectExpression(Expressions.TypeNameOrInfer)?.concatTokens() === "#";
 }
 
-/** the type of the operand of "CONV #( dobj )", undefined if it does not count as known: a calculation, a numeric
- * function, a field of a generic type or length, a constructor expression with #, and every operand behind LET */
-function knownType(body: ExpressionNode, bodyType: AbstractType, input: SyntaxInput): AbstractType | undefined {
-  const operand = body.findDirectExpression(Expressions.Source);
-  if (operand === undefined || body.findDirectExpression(Expressions.Let) !== undefined) {
-    return undefined;
-  }
+/** the type of an operand, undefined if it does not count as known: a calculation, a numeric function, a field of a
+ * generic type or length, a constructor expression with #
+ * @param type the type Source gives for the operand */
+function knownOperandType(operand: ExpressionNode, type: AbstractType, input: SyntaxInput): AbstractType | undefined {
   const calculation = calculationOf(operand, input);
   if (calculation.bit === true) {
     return XStringType.get();
@@ -41,8 +38,17 @@ function knownType(body: ExpressionNode, bodyType: AbstractType, input: SyntaxIn
     return StringType.get();
   }
 
-  const type = staticTypeOfOperand(operand, TypeUtils.withoutHeader(bodyType) ?? bodyType, input);
-  return type instanceof VoidType || type instanceof UnknownType || type.isGeneric() ? undefined : type;
+  const known = staticTypeOfOperand(operand, TypeUtils.withoutHeader(type) ?? type, input);
+  return known instanceof VoidType || known instanceof UnknownType || known.isGeneric() ? undefined : known;
+}
+
+/** the type of the operand of "CONV #( dobj )", also undefined for every operand behind LET */
+function knownType(body: ExpressionNode, bodyType: AbstractType, input: SyntaxInput): AbstractType | undefined {
+  const operand = body.findDirectExpression(Expressions.Source);
+  if (operand === undefined || body.findDirectExpression(Expressions.Let) !== undefined) {
+    return undefined;
+  }
+  return knownOperandType(operand, bodyType, input);
 }
 
 function isFloat(type: AbstractType): boolean {
@@ -156,6 +162,8 @@ function matches(known: AbstractType, generic: AbstractType, input: SyntaxInput)
     return isNumber(known);
   } else if (generic instanceof DecFloatType) {
     return isDecFloat(known);
+  } else if (generic instanceof PGenericType) {
+    return known instanceof PackedType;
   } else if (generic instanceof CGenericType) {
     return known instanceof CharacterType;
   } else if (generic instanceof NGenericType) {
@@ -164,6 +172,21 @@ function matches(known: AbstractType, generic: AbstractType, input: SyntaxInput)
     return known instanceof HexType;
   }
   return generic instanceof SimpleType || generic instanceof AnyType || generic instanceof DataType;
+}
+
+/** the type # stands for if only the generic type of the parameter determines it, undefined if it does not give one */
+function typeOfGeneric(generic: AbstractType, input: SyntaxInput): AbstractType | undefined {
+  const ddic = input.scope.getDDIC();
+  if (generic instanceof CLikeType || generic instanceof CSequenceType) {
+    return ddic.lookupBuiltinType("STRING");
+  } else if (generic instanceof XSequenceType) {
+    return ddic.lookupBuiltinType("XSTRING");
+  } else if (generic instanceof NumericGenericType || generic instanceof DecFloatType) {
+    return ddic.lookupBuiltinType("DECFLOAT34", undefined, undefined, "DECFLOAT34");
+  } else if (generic instanceof PGenericType) {
+    return new PackedType(8, 0);
+  }
+  return undefined;
 }
 
 /** The type # stands for in "CONV #( dobj )" passed to a parameter of a generic type, as described in the ABAP keyword
@@ -185,13 +208,9 @@ export function inferGenericConv(body: ExpressionNode, bodyType: AbstractType, g
     return known;
   }
 
-  const ddic = input.scope.getDDIC();
-  if (generic instanceof CLikeType || generic instanceof CSequenceType) {
-    return ddic.lookupBuiltinType("STRING");
-  } else if (generic instanceof XSequenceType) {
-    return ddic.lookupBuiltinType("XSTRING");
-  } else if (generic instanceof NumericGenericType || generic instanceof DecFloatType) {
-    return ddic.lookupBuiltinType("DECFLOAT34", undefined, undefined, "DECFLOAT34");
+  const derived = typeOfGeneric(generic, input);
+  if (derived !== undefined) {
+    return derived;
   } else if (known === undefined) {
     return undefined;
   }
@@ -207,4 +226,51 @@ export function inferGenericConv(body: ExpressionNode, bodyType: AbstractType, g
     return length === undefined ? undefined : new HexType(length);
   }
   return undefined;
+}
+
+/** actual parameters for formal parameters of a generic type. # has rules of its own there, other operand positions of a
+ * generic type, like the target "<any> = COND #( ... )", do not have them */
+const genericParameters = new WeakSet<ExpressionNode>();
+
+/** Call before the actual parameter of a method or event is checked */
+export function setFormalParameterType(actual: ExpressionNode | undefined, formal: AbstractType | undefined): void {
+  if (actual !== undefined && formal?.isGeneric() === true) {
+    genericParameters.add(actual);
+  }
+}
+
+export function isGenericParameter(actual: ExpressionNode): boolean {
+  return genericParameters.has(actual);
+}
+
+/** The type # stands for in "COND #( ... )", "SWITCH #( ... )" and "REDUCE #( ... )" passed to a parameter of a generic type,
+ * as described in the ABAP keyword documentation, "Conditional Operator, Type Inference" and "Reduce Operator, Type
+ * Inference": the type of the first result, or of the first declaration behind INIT, if it is known and matches the
+ * generic type, otherwise the generic type determines it. If nothing can be derived it is the type of the first result
+ * @param first the first result, or the source of the first declaration, undefined if its type cannot be known
+ * @param run checks the first result with the given type for its own #, and returns its type */
+export function inferGenericResult(first: ExpressionNode | undefined, generic: AbstractType, input: SyntaxInput,
+                                   run: (target: AbstractType) => AbstractType | undefined): AbstractType | undefined {
+  const derived = typeOfGeneric(generic, input);
+  if (first === undefined || isInferredConstructor(first)) {
+    // # of the first result takes the type of the whole expression
+    const type = run(derived ?? generic);
+    return derived ?? type;
+  }
+
+  const type = run(generic);
+  if (type === undefined || type instanceof VoidType || type instanceof UnknownType || generic instanceof TableType) {
+    return type;
+  }
+  const known = knownOperandType(first, type, input);
+  return known !== undefined && matches(known, generic, input) ? known : derived ?? type;
+}
+
+/** the same for a first declaration with a type, "INIT x TYPE ty" */
+export function inferGenericDeclaration(declared: AbstractType, generic: AbstractType, input: SyntaxInput): AbstractType {
+  if (declared instanceof VoidType || declared instanceof UnknownType || generic instanceof TableType
+      || (declared.isGeneric() === false && matches(declared, generic, input))) {
+    return declared;
+  }
+  return typeOfGeneric(generic, input) ?? declared;
 }

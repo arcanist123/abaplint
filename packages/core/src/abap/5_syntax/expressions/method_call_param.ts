@@ -17,6 +17,7 @@ import {isSourceCompatible} from "../_substring_parameter";
 import {checkStringExpression} from "./_check_string_expression";
 import {BuiltIn, BuiltInMethod} from "../_builtin";
 import {TypedIdentifier} from "../../types/_typed_identifier";
+import {setFormalParameterType} from "../_generic_conv";
 
 export class MethodCallParam {
   /** returns the type of the unnamed argument, if any, the types of "name = value" arguments are added to namedTypes */
@@ -101,6 +102,9 @@ export class MethodCallParam {
     }
     let sourceType: AbstractType | undefined = undefined;
     if (child.get() instanceof Expressions.Source) {
+      if (!(method instanceof BuiltInMethod)) {
+        setFormalParameterType(child, targetType);
+      }
       sourceType = Source.runSyntax(child, input, targetType);
       if (checkOffsetLength(child, sourceType, method, input)) {
         return;

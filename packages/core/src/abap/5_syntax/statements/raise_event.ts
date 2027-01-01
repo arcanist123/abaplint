@@ -9,6 +9,7 @@ import {IEventDefinition} from "../../types/_event_definition";
 import {isSourceCompatible} from "../_substring_parameter";
 import {IClassDefinition} from "../../types/_class_definition";
 import {superClassChain} from "../_super_classes";
+import {setFormalParameterType} from "../_generic_conv";
 
 export class RaiseEvent implements StatementSyntax {
   public runSyntax(node: StatementNode, input: SyntaxInput): void {
@@ -70,6 +71,7 @@ export class RaiseEvent implements StatementSyntax {
       }
 
       const parameter = event.getParameters().find(e => e.getName().toUpperCase() === name);
+      setFormalParameterType(source, parameter?.getType());
       const sourceType = Source.runSyntax(source, input, parameter?.getType());
       if (parameter === undefined) {
         const message = `Event parameter "${name}" does not exist`;

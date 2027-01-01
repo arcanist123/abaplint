@@ -27,7 +27,7 @@ import {checkConcatenationParentheses, checkParenthesizedOperand, constructors} 
 import {checkBitArithmetic} from "../_bit_arithmetic";
 import {checkFirstCalculationOperand, checkNextCalculationOperand} from "../_character_function_operand";
 import {prepareExact, recordOperandType} from "../_exact";
-import {inferGenericConv} from "../_generic_conv";
+import {inferGenericConv, isGenericParameter} from "../_generic_conv";
 import {AttributeChain} from "./attribute_chain";
 import {Dereference} from "./dereference";
 import {Cast} from "./cast";
@@ -150,7 +150,8 @@ export class Source {
         case "REDUCE":
         {
           const foundType = this.determineType(node, input, targetType);
-          const bodyType = ReduceBody.runSyntax(node.findDirectExpression(Expressions.ReduceBody), input, foundType);
+          const bodyType = ReduceBody.runSyntax(node.findDirectExpression(Expressions.ReduceBody), input, foundType,
+                                                this.isInferredFromParameter(node, foundType, children));
           if (foundType === undefined || foundType.isGeneric()) {
             this.addIfInferred(node, input, bodyType);
           } else {
@@ -166,7 +167,8 @@ export class Source {
           if (this.reportCalculatedFirstResult(node, foundType, input)) {
             return VoidType.get(CheckSyntaxKey);
           }
-          const bodyType = SwitchBody.runSyntax(node.findDirectExpression(Expressions.SwitchBody), input, foundType);
+          const bodyType = SwitchBody.runSyntax(node.findDirectExpression(Expressions.SwitchBody), input, foundType,
+                                                this.isInferredFromParameter(node, foundType, children));
           if (foundType === undefined || foundType.isGeneric()) {
             this.addIfInferred(node, input, bodyType);
           } else {
@@ -182,7 +184,8 @@ export class Source {
           if (this.reportCalculatedFirstResult(node, foundType, input)) {
             return VoidType.get(CheckSyntaxKey);
           }
-          const bodyType = CondBody.runSyntax(node.findDirectExpression(Expressions.CondBody), input, foundType);
+          const bodyType = CondBody.runSyntax(node.findDirectExpression(Expressions.CondBody), input, foundType,
+                                              this.isInferredFromParameter(node, foundType, children));
           if (foundType === undefined || foundType.isGeneric()) {
             this.addIfInferred(node, input, bodyType);
           } else {
@@ -544,6 +547,15 @@ export class Source {
   private static isOperated(children: (ExpressionNode | TokenNode)[]): boolean {
     return children.some(c => c.get() instanceof Expressions.ArithOperator
       || (c instanceof TokenNode && ["&&", "&"].includes(c.getFirstToken().getStr())));
+  }
+
+  /** "COND #( ... )" is the whole actual parameter for a parameter of a generic type */
+  private static isInferredFromParameter(node: ExpressionNode, type: AbstractType | undefined,
+                                         children: (ExpressionNode | TokenNode)[]): boolean {
+    return isGenericParameter(node)
+      && type?.isGeneric() === true
+      && node.findDirectExpression(Expressions.TypeNameOrInfer)?.concatTokens() === "#"
+      && this.isOperated(children) === false;
   }
 
   // without a type from the context, COND # and SWITCH # take the type of their first result, which an arithmetic

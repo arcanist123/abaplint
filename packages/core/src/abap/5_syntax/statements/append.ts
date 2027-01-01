@@ -12,6 +12,7 @@ import {checkDynamicKeyNames} from "../_using_key";
 import {referenceInto, referenceIntoTarget} from "../_reference_into";
 import {TypeUtils} from "../_type_utils";
 import {CheckSyntaxKey, SyntaxInput, syntaxIssue} from "../_syntax_input";
+import {runIntegerOperand} from "../_operand_position";
 import {checkFieldSymbolTyping} from "../_typing_check";
 
 // todo: issue error for short APPEND if the source is without header line
@@ -140,15 +141,15 @@ export class Append implements StatementSyntax {
 
     const from = node.findExpressionAfterToken("FROM");
     if (from && from.get() instanceof Expressions.Source) {
-      Source.runSyntax(from, input);
+      runIntegerOperand(from, input);
     }
     const to = node.findExpressionAfterToken("TO");
     if (to && to.get() instanceof Expressions.Source) {
-      Source.runSyntax(to, input);
+      runIntegerOperand(to, input);
     }
     const step = node.findExpressionAfterToken("STEP");
     if (step && step.get() instanceof Expressions.Source) {
-      Source.runSyntax(step, input);
+      runIntegerOperand(step, input);
     }
 
   }

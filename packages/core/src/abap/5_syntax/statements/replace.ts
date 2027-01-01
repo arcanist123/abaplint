@@ -3,6 +3,7 @@ import {ExpressionNode, StatementNode, TokenNode} from "../../nodes";
 import {Source} from "../expressions/source";
 import {Target} from "../expressions/target";
 import {StatementSyntax} from "../_statement_syntax";
+import {runIntegerOperand} from "../_operand_position";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {IntegerType, StructureType, TableAccessType, TableKeyType, TableType} from "../../types/basic";
@@ -30,7 +31,9 @@ export class Replace implements StatementSyntax {
       }
 
       if (child.get() instanceof Expressions.Source) {
-        const type = Source.runSyntax(child, input);
+        // the section, and the lines and offsets of IN TABLE
+        const isNumber = previous !== undefined && ["OFFSET", "LENGTH", "FROM", "TO"].includes(previous);
+        const type = isNumber ? runIntegerOperand(child, input) : Source.runSyntax(child, input);
         if (previous === "WITH"
             || (first === true && previous === "REPLACE")
             || ((previous === "OF" || previous === "FINDTYPE") && isRegex === false)) {

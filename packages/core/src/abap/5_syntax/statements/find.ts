@@ -2,18 +2,17 @@ import * as Expressions from "../../2_statements/expressions";
 import {StatementNode, ExpressionNode} from "../../nodes";
 import {InlineData} from "../expressions/inline_data";
 import {StringType, StructureType, IntegerType, TableType, TableKeyType, TableAccessType, ITableOptions} from "../../types/basic";
-import {Source} from "../expressions/source";
 import {Target} from "../expressions/target";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {StatementSyntax} from "../_statement_syntax";
+import {runSources} from "../_operand_position";
 import {SyntaxInput} from "../_syntax_input";
 
 export class Find implements StatementSyntax {
   public runSyntax(node: StatementNode, input: SyntaxInput): void {
 
-    for (const s of node.findDirectExpressions(Expressions.Source)) {
-      Source.runSyntax(s, input);
-    }
+    // the section, and the lines and offsets of IN TABLE
+    runSources(node, ["OFFSET", "LENGTH", "FROM", "TO"], input);
 
     const rfound = node.findExpressionAfterToken("RESULTS");
     if (rfound && rfound.get() instanceof Expressions.Target) {

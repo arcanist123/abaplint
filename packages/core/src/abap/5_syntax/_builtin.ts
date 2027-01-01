@@ -876,7 +876,7 @@ export class BuiltIn {
       counter: BuiltIn.counter++,
       mandatory: {
         "val": CLikeType.get(),
-        "occ": SimpleType.get(),
+        "occ": IntegerType.get(),
       },
       return: StringType.get(),
       release: Release.v702,

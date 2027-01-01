@@ -5,6 +5,7 @@ import {StatementSyntax} from "../_statement_syntax";
 import {Target} from "../expressions/target";
 import {TypeUtils} from "../_type_utils";
 import {IntegerType} from "../../types/basic";
+import {runIntegerOperand} from "../_operand_position";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 
 export class Do implements StatementSyntax {
@@ -13,7 +14,7 @@ export class Do implements StatementSyntax {
     const afterDo = node.findExpressionAfterToken("DO");
 
     for (const s of node.findDirectExpressions(Expressions.Source)) {
-      const type = Source.runSyntax(s, input);
+      const type = s === afterDo ? runIntegerOperand(s, input) : Source.runSyntax(s, input);
       if (s === afterDo
           && new TypeUtils(input.scope).isAssignable(type, IntegerType.get()) === false) {
         const message = "DO TIMES must be numeric";

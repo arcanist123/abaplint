@@ -14,6 +14,7 @@ import {BasicTypes} from "../basic_types";
 import {TypeUtils} from "../_type_utils";
 import {isSourceCompatible} from "../_substring_parameter";
 import {CheckSyntaxKey, SyntaxInput, syntaxIssue} from "../_syntax_input";
+import {canBeReference} from "../_result_type";
 import {AssertError} from "../assert_error";
 import {TypedIdentifier} from "../../types/_typed_identifier";
 import {CreateObject} from "../statements/create_object";
@@ -62,7 +63,7 @@ export class NewObject {
           return VoidType.get(CheckSyntaxKey);
         }
       }
-    } else if (typeName === "#" && targetType) {
+    } else if (typeName === "#" && targetType && canBeReference(targetType)) {
       const tid = new TypedIdentifier(typeToken, input.filename, targetType);
       input.scope.addReference(typeToken, tid, ReferenceType.InferredType, input.filename);
       ret = targetType;

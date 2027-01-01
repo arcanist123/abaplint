@@ -28,6 +28,7 @@ import {checkBitArithmetic} from "../_bit_arithmetic";
 import {checkFirstCalculationOperand, checkNextCalculationOperand} from "../_character_function_operand";
 import {prepareExact, recordOperandType} from "../_exact";
 import {inferGenericConv, inferGenericExact, isExactOperand, isGenericParameter, isOperandWithoutType, isTypeFromGeneric, setExactOperand, setOperandWithoutType} from "../_generic_conv";
+import {recordResultType} from "../_result_type";
 import {AttributeChain} from "./attribute_chain";
 import {Dereference} from "./dereference";
 import {Cast} from "./cast";
@@ -157,6 +158,7 @@ export class Source {
           } else {
             this.addIfInferred(node, input, foundType);
           }
+          recordResultType(node, bodyType);
           constructed = {type: foundType ? foundType : bodyType};
           break;
         }
@@ -177,6 +179,7 @@ export class Source {
           } else {
             this.addIfInferred(node, input, foundType);
           }
+          recordResultType(node, bodyType, this.findFirstResult(node));
           constructed = {type: foundType ? foundType : bodyType};
           break;
         }
@@ -197,6 +200,7 @@ export class Source {
           } else {
             this.addIfInferred(node, input, foundType);
           }
+          recordResultType(node, bodyType, this.findFirstResult(node));
           constructed = {type: foundType ? foundType : bodyType};
           break;
         }
@@ -264,6 +268,7 @@ export class Source {
             return VoidType.get(CheckSyntaxKey);
           }
 
+          recordResultType(node, foundType instanceof DataReference || s === undefined ? foundType : new DataReference(s));
           this.addIfInferred(node, input, foundType);
           constructed = {type: foundType};
           break;
@@ -278,6 +283,7 @@ export class Source {
             this.addIfInferred(node, input, foundType);
           }
 
+          recordResultType(node, bodyType);
           constructed = {type: foundType && !(foundType instanceof UnknownType) ? foundType : bodyType};
           break;
         }
@@ -331,6 +337,7 @@ export class Source {
             return VoidType.get(CheckSyntaxKey);
           }
           // without a target type, "EXACT #( foo )" takes the type of its argument
+          recordResultType(node, argumentType, argument);
           const exactType = foundType ?? (nested ? operandType : undefined) ?? argumentType;
           this.addIfInferred(node, input, operandType ?? exactType);
           constructed = {type: exactType};
@@ -345,7 +352,9 @@ export class Source {
             input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
             return VoidType.get(CheckSyntaxKey);
           }
-          const bodyType = ValueBody.runSyntax(node.findDirectExpression(Expressions.ValueBody), input, foundType);
+          const body = node.findDirectExpression(Expressions.ValueBody);
+          const bodyType = ValueBody.runSyntax(body, input, foundType);
+          recordResultType(node, undefined, body);
           if (foundType === undefined || foundType.isGeneric()) {
             this.addIfInferred(node, input, bodyType);
           } else {

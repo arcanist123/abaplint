@@ -13,6 +13,7 @@ import {StatementSyntax} from "../_statement_syntax";
 import {checkDynamicKeyNames, readDynamicNames} from "../_using_key";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {InlineFS} from "../expressions/inline_fs";
+import {runIntegerOperand, runOperand} from "../_operand_position";
 import {TypeUtils} from "../_type_utils";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {checkDataReferenceTyping, checkFieldSymbolTyping} from "../_typing_check";
@@ -96,7 +97,7 @@ export class ReadTable implements StatementSyntax {
 
     const indexSource = node.findExpressionAfterToken("INDEX");
     if (indexSource) {
-      const indexType = Source.runSyntax(indexSource, input);
+      const indexType = runIntegerOperand(indexSource, input);
       if (new TypeUtils(input.scope).isAssignable(indexType, IntegerType.get()) === false) {
         const message = "READ TABLE, INDEX must be simple, got " + indexType?.constructor.name;
         input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
@@ -116,7 +117,7 @@ export class ReadTable implements StatementSyntax {
 
     const fromSource = node.findExpressionAfterToken("FROM");
     if (fromSource) {
-      const fromType = Source.runSyntax(fromSource, input);
+      const fromType = runOperand(fromSource, rowType instanceof UnknownType ? undefined : rowType, input);
       if (new TypeUtils(input.scope).isAssignable(fromType, rowType) === false) {
         const message = "READ TABLE, FROM must be compatible";
         input.issues.push(syntaxIssue(input, fromSource.getFirstToken(), message));

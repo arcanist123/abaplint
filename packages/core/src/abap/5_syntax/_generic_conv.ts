@@ -275,9 +275,37 @@ export function inferGenericDeclaration(declared: AbstractType, generic: Abstrac
   return typeOfGeneric(generic, input) ?? declared;
 }
 
+/** "EXACT #( ... )" as the operand of another EXACT */
+const exactOperands = new WeakSet<ExpressionNode>();
+
+/** the operand is "EXACT #( dobj )", and dobj has a type of its own. "EXACT #( CONV #( dobj ) )" is not part of this */
+function isExactOfTyped(operand: ExpressionNode): boolean {
+  const inner = operand.findDirectExpression(Expressions.Source);
+  return inner !== undefined
+    && operand.getFirstToken().getStr().toUpperCase() === "EXACT"
+    && operand.getLastChild()?.concatTokens() === ")"
+    && isInferredConstructor(operand)
+    && ["NEW", "CAST"].includes(inner.getFirstToken().getStr().toUpperCase()) === false
+    && (isInferredConstructor(inner) === false || isExactOfTyped(inner));
+}
+
+/** Call before the operand of EXACT is checked. Returns true if the operand is an EXACT # that takes the type of its own
+ * operand, and not the type of the target: "EXACT #( EXACT #( dobj ) )" */
+export function setExactOperand(operand: ExpressionNode | undefined): boolean {
+  if (operand === undefined || isExactOfTyped(operand) === false) {
+    return false;
+  }
+  exactOperands.add(operand);
+  return true;
+}
+
+export function isExactOperand(source: ExpressionNode): boolean {
+  return exactOperands.has(source);
+}
+
 /** The type # stands for in "EXACT #( ... )" passed to a parameter of a generic type, as described in the ABAP keyword
- * documentation, "EXACT, Lossless Operator": decfloat34 for a lossless calculation, otherwise the type of the operand. The
- * generic type of the parameter does not matter. An operand of a generic type gives this generic type
+ * documentation, "EXACT, Lossless Operator", or used as the operand of another EXACT: decfloat34 for a lossless calculation,
+ * otherwise the type of the operand. The generic type of the parameter does not matter. An operand of a generic type gives this generic type
  * @param type the type of the operand */
 export function inferGenericExact(operand: ExpressionNode, type: AbstractType, input: SyntaxInput): AbstractType {
   if (type instanceof VoidType || type instanceof UnknownType) {

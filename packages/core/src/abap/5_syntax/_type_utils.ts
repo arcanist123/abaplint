@@ -369,6 +369,11 @@ export class TypeUtils {
     return type instanceof PackedType && type.getAbstractTypeData()?.derivedFromConstant === true;
   }
 
+  /** a literal with a text symbol, "'text'(001)", a field of type c whose length is not known statically */
+  public static isTextSymbol(type: AbstractType | undefined): boolean {
+    return type instanceof CharacterType && type.getAbstractTypeData()?.textSymbol === true;
+  }
+
   public isOOAssignable(source: ObjectReferenceType, target: ObjectReferenceType): boolean {
     let sid = source.getIdentifier();
     let tid = target.getIdentifier();
@@ -810,7 +815,9 @@ export class TypeUtils {
       return false;
     } else if (source instanceof CharacterType) {
       if (target instanceof CharacterType) {
-        if (source.getAbstractTypeData()?.derivedFromConstant === true) {
+        if (TypeUtils.isTextSymbol(source)) {
+          return true;
+        } else if (source.getAbstractTypeData()?.derivedFromConstant === true) {
           return source.getLength() <= target.getLength();
         }
         return source.getLength() === target.getLength();
@@ -1632,7 +1639,8 @@ export class TypeUtils {
   /** Conversion and comparison between a structure and an elementary field with a complete type, in a
    * Unicode program. A deep structure does not fit an elementary field. A flat structure which is not
    * purely character-like fits only a field of type c which is not longer than the character-like initial
-   * part of the structure. Returns undefined if the rule does not apply: for other types, for a purely
+   * part of the structure. The length of a literal with a text symbol is not compared.
+   * Returns undefined if the rule does not apply: for other types, for a purely
    * character-like structure, which is handled like a field of type c, and for a structure with void or
    * unknown components */
   public static structureFitsField(structure: AbstractType | undefined, field: AbstractType | undefined): boolean | undefined {
@@ -1649,6 +1657,8 @@ export class TypeUtils {
     const start = characterStartLength(structure);
     if (start === undefined) {
       return undefined;
+    } else if (TypeUtils.isTextSymbol(field)) {
+      return start > 0;
     }
     return field instanceof CharacterType && field.getLength() <= start;
   }

@@ -2,6 +2,8 @@ export type AbstractTypeData = {
   qualifiedName?: string,
   conversionExit?: string,
   derivedFromConstant?: boolean,
+  /** a literal with a text symbol, 'text'(001): the text comes from the text pool, so its length is not known statically */
+  textSymbol?: boolean,
   ddicName?: string,
   RTTIName?: string,
   description?: string,

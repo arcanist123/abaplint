@@ -79,7 +79,7 @@ export class InlineData {
     if (data?.derivedFromConstant !== true) {
       return type;
     }
-    const {derivedFromConstant, ...rest} = data;
+    const {derivedFromConstant, textSymbol, ...rest} = data;
     if (type instanceof CharacterType) {
       return new CharacterType(type.getLength(), rest);
     } else if (type instanceof IntegerType) {

@@ -135,7 +135,8 @@ export class Perform implements StatementSyntax {
     const typeUtils = new TypeUtils(input.scope);
     for (let i = 0; i < actual.length; i++) {
       const {node: source, type, substring, genericLength} = actual[i];
-      if (type === undefined) {
+      if (type === undefined || (kind !== "TABLES" && TypeUtils.isTextSymbol(type))) {
+        // a literal with a text symbol is expected to fit every USING parameter, its length is only known at runtime
         continue;
       }
       const parameter = formal[i];

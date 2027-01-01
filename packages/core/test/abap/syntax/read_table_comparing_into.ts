@@ -71,6 +71,13 @@ describe("Syntax - READ TABLE, the result behind the components of COMPARING", (
     "INDEX 1 COMPARING n TRANSPORTING k INTO w",
     "INDEX 1 COMPARING n TRANSPORTING ALL FIELDS INTO w",
     "INDEX 1 COMPARING n TRANSPORTING NO FIELDS INTO w",
+    // COMPARING behind TRANSPORTING
+    "INDEX 1 TRANSPORTING n COMPARING k INTO w",
+    "INDEX 1 INTO w TRANSPORTING n k COMPARING k n",
+    "INDEX 1 TRANSPORTING k+1(2) s-a COMPARING k+1(2) o->v INTO w",
+    "INDEX 1 TRANSPORTING n COMPARING ALL FIELDS INTO w",
+    "INDEX 1 TRANSPORTING n COMPARING ('K') INTO w",
+    "TRANSPORTING n COMPARING k WITH KEY n = 1 BINARY SEARCH INTO w",
     // components named like an addition
     "INDEX 1 COMPARING into-a INTO w",
     "INDEX 1 COMPARING !into INTO w",
@@ -96,6 +103,12 @@ describe("Syntax - READ TABLE, the result behind the components of COMPARING", (
         .to.deep.equal([`Component "nope" not found in structure`]);
     });
 
+    it(table + ", inline declaration behind TRANSPORTING and COMPARING", () => {
+      expect(run(`READ TABLE ${table} INDEX 1 TRANSPORTING n COMPARING k INTO DATA(x).\nx-s-a = x-n.`).messages).to.deep.equal([]);
+      expect(run(`READ TABLE ${table} INDEX 1 TRANSPORTING n COMPARING k INTO DATA(x).\nx-nope = 1.`).messages)
+        .to.deep.equal([`Component "nope" not found in structure`]);
+    });
+
     it(table + ", type of the work area does not fit", () => {
       expect(run(`READ TABLE ${table} INDEX 1 COMPARING n INTO int.`).messages).to.deep.equal(["Incompatible types"]);
     });
@@ -103,6 +116,7 @@ describe("Syntax - READ TABLE, the result behind the components of COMPARING", (
 
   it("header line, without INTO", () => {
     expect(run("READ TABLE h INDEX 1 COMPARING n k.").messages).to.deep.equal([]);
+    expect(run("READ TABLE h INDEX 1 TRANSPORTING n COMPARING k.").messages).to.deep.equal([]);
   });
 
   const invalid = [
@@ -114,6 +128,13 @@ describe("Syntax - READ TABLE, the result behind the components of COMPARING", (
     {additions: "COMPARING n INTO w INTO w", message: "parser_error"},
     {additions: "COMPARING n INTO w COMPARING k", message: "parser_error"},
     {additions: "COMPARING n INTO CORRESPONDING FIELDS OF w", message: "parser_error"},
+    {additions: "INTO w TRANSPORTING comparing", message: "parser_error"},
+    {additions: "INTO w TRANSPORTING n comparing", message: "parser_error"},
+    {additions: "TRANSPORTING n COMPARING INTO w", message: "parser_error"},
+    {additions: "TRANSPORTING n COMPARING k TRANSPORTING n INTO w", message: "parser_error"},
+    {additions: "TRANSPORTING nope COMPARING k INTO w", message: "READ TABLE, field nope not found in source"},
+    {additions: "TRANSPORTING n COMPARING k ASSIGNING <f>", message: "READ TABLE, COMPARING cannot be used with ASSIGNING"},
+    {additions: "TRANSPORTING n COMPARING k REFERENCE INTO r", message: "READ TABLE, COMPARING cannot be used with REFERENCE INTO"},
     {additions: "COMPARING n ASSIGNING <f>", message: "READ TABLE, COMPARING cannot be used with ASSIGNING"},
     {additions: "COMPARING n ASSIGNING FIELD-SYMBOL(<x>)", message: "READ TABLE, COMPARING cannot be used with ASSIGNING"},
     {additions: "ASSIGNING <f> COMPARING ALL FIELDS", message: "READ TABLE, COMPARING cannot be used with ASSIGNING"},

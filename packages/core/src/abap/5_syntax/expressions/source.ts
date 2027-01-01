@@ -27,7 +27,7 @@ import {checkConcatenationParentheses, checkParenthesizedOperand, constructors} 
 import {checkBitArithmetic} from "../_bit_arithmetic";
 import {checkFirstCalculationOperand, checkNextCalculationOperand} from "../_character_function_operand";
 import {prepareExact, recordOperandType} from "../_exact";
-import {inferGenericConv, inferGenericExact, isGenericParameter} from "../_generic_conv";
+import {inferGenericConv, inferGenericExact, isExactOperand, isGenericParameter, setExactOperand} from "../_generic_conv";
 import {AttributeChain} from "./attribute_chain";
 import {Dereference} from "./dereference";
 import {Cast} from "./cast";
@@ -303,9 +303,20 @@ export class Source {
           const argument = node.findDirectExpression(Expressions.Source);
           checkParenthesizedOperand(argument, input);
           const checkExact = prepareExact(node, argument, input);
-          const argumentType = Source.runSyntax(argument, input, foundType);
+          if (argument !== undefined && ["COND", "SWITCH"].includes(argument.getFirstToken().getStr().toUpperCase())
+              && this.reportCalculatedFirstResult(argument, undefined, input)) {
+            // # takes the type of the target, but only if its first result gives a type
+            if (scoped === true) {
+              input.scope.pop(node.getLastToken().getEnd());
+            }
+            return VoidType.get(CheckSyntaxKey);
+          }
+          // "EXACT #( EXACT #( foo ) )", the operand of EXACT gives the inner # no type
+          const argumentType = Source.runSyntax(argument, input, setExactOperand(argument) ? undefined : foundType);
+          const nested = isExactOperand(node);
           // also as the first operand of a calculation, "EXACT #( foo ) + 1"
-          const operandType = argument !== undefined && argumentType !== undefined && this.isInferredFromParameter(node, foundType, [])
+          const operandType = argument !== undefined && argumentType !== undefined
+            && (nested || this.isInferredFromParameter(node, foundType, []))
             ? inferGenericExact(argument, argumentType, input) : undefined;
           if (scoped === true) {
             input.scope.pop(node.getLastToken().getEnd());
@@ -314,7 +325,7 @@ export class Source {
             return VoidType.get(CheckSyntaxKey);
           }
           // without a target type, "EXACT #( foo )" takes the type of its argument
-          const exactType = foundType ? foundType : argumentType;
+          const exactType = foundType ?? (nested ? operandType : undefined) ?? argumentType;
           this.addIfInferred(node, input, operandType ?? exactType);
           constructed = {type: exactType};
           break;

@@ -7,6 +7,7 @@ import {AbstractType} from "../types/basic/_abstract_type";
 import {IdentifierMeta} from "../types/_typed_identifier";
 import {characterLikeLength, characterStartLength} from "./_character_start";
 import {isConstantOperand} from "./_constant_operand";
+import {isMethodResult} from "./_method_result";
 import {withoutParentheses} from "./_parenthesized_operand";
 import {SyntaxInput} from "./_syntax_input";
 import {TypeUtils} from "./_type_utils";
@@ -84,20 +85,15 @@ function hasVariableExtent(node: ExpressionNode, input: SyntaxInput): boolean {
 }
 
 /** true if the source is a substring behind a component or an attribute of a method result, "get( )-comp(len)" or "get( )->attr+off",
- * whose length is only known at runtime: "=" and MOVE do not compare the types statically. False for a part of a string, and for a
- * chain that starts with NEW or CAST. Other positions, like the argument of CONV, "?=" and MOVE EXACT, do compare them, so this is
- * not part of hasRuntimeLength. The sourceType is the type of the source, call it after the syntax of the source has run */
+ * whose length is only known at runtime: "=" does not compare the types statically, for MOVE see isMethodResultOfMove. False for a
+ * part of a string, and for a chain that starts with NEW or CAST. Other positions, like the argument of CONV and "?=", do compare
+ * them, so this is not part of hasRuntimeLength. The sourceType is the type of the source, call it after the syntax of the source has run */
 export function isMethodResultOfRuntimeLength(source: ExpressionNode, sourceType: AbstractType | undefined, input: SyntaxInput): boolean {
   const operand = withoutParentheses(source);
-  const call = operand.getFirstChild();
-  // nothing follows the chain, "get( )-comp(len) && txt" is an expression
   const last = operand.getLastChild();
   // behind "->*" the offset and the length belong to the source itself, "get( )->*(len)"
   const parent = last?.get() instanceof Expressions.FieldOffset || last?.get() instanceof Expressions.FieldLength ? operand : last;
-  return call instanceof ExpressionNode
-    && call.get() instanceof Expressions.MethodCallChain
-    && call.findDirectExpression(Expressions.NewObject) === undefined
-    && call.findDirectExpression(Expressions.Cast) === undefined
+  return isMethodResult(operand)
     && parent instanceof ExpressionNode
     && (parent === operand || parent.get() instanceof Expressions.ComponentChain || parent.get() instanceof Expressions.AttributeChain)
     && lengthOf(sourceType) !== undefined

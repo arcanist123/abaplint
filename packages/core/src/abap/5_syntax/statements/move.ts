@@ -15,6 +15,7 @@ import {declaredType} from "../_calculation_result";
 import {checkBitCalculationAssignment} from "../_bit_arithmetic";
 import {prepareExactStatement, setTargetOfExact} from "../_exact";
 import {inlineAsSubstring} from "../_inline_substring";
+import {isMethodResultOfMove} from "../_method_result";
 import {isAssignedAtRuntime, isMethodResultOfRuntimeLength} from "../_substring_parameter";
 
 export class Move implements StatementSyntax {
@@ -88,9 +89,17 @@ export class Move implements StatementSyntax {
       targetType = sourceType;
     }
 
+    // MOVE leaves it to the runtime whether the result of a method can be converted
+    const isMoveOfResult = source !== undefined
+      && (node.findDirectTokenByText("TO") !== undefined || node.findDirectTokenByText("?TO") !== undefined)
+      && node.findDirectTokenByText("EXACT") === undefined
+      && lastTarget?.findDirectExpression(Expressions.TableExpression) === undefined
+      && isMethodResultOfMove(source, input);
+
     // a deep line converts only into a line with the same fragment view, a flat source line into a deep target
     // line keeps the general message below
     if (inline === undefined
+        && isMoveOfResult === false
         && lastTarget !== undefined
         && sourceType instanceof TableType
         && TypeUtils.isDeep(sourceType.getRowType())
@@ -104,14 +113,15 @@ export class Move implements StatementSyntax {
     }
 
     let comparedAtRuntime = false;
-    if (Move.isObjectCast(node, sourceType, targetType) === false
+    if (isMoveOfResult === false
+        && Move.isObjectCast(node, sourceType, targetType) === false
         && new TypeUtils(input.scope).isAssignableNew(sourceType, targetType, source) === false) {
       // a calculation, "+=" or "&&=", is no plain assignment
       comparedAtRuntime = inline === undefined && source !== undefined && lastTarget !== undefined
         && Move.isCalculationAssignment(node) === false
         && node.findDirectTokenByText("&&=") === undefined
         && (isAssignedAtRuntime(source, sourceType, lastTarget, input)
-          || (node.findDirectTokenByText("?=") === undefined && node.findDirectTokenByText("EXACT") === undefined
+          || (node.findDirectTokenByText("=") !== undefined
             && isMethodResultOfRuntimeLength(source, sourceType, input)));
       if (comparedAtRuntime === false) {
         const message = "Incompatible types";

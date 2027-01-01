@@ -7,6 +7,7 @@ import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {TypeUtils} from "../_type_utils";
 import {BuiltIn, BuiltInMethod} from "../_builtin";
 import {booleanFunction} from "../_boolean_function";
+import {isBitExpression} from "../_bit_arithmetic";
 import {Compare} from "./compare";
 
 // "s && t", a string template, or a single built-in function with a character-like result, like substring( ) or boolc( )
@@ -55,7 +56,7 @@ export function checkBuiltinNumericArgument(
   // "bit-set( 1 )", would mix bit operations with a calculation
   if (parameterType instanceof XSequenceType
       && BuiltIn.numericKind(method.getName(), input.scope.getRelease()) !== undefined
-      && Compare.isBitExpression(source)) {
+      && isBitExpression(source)) {
     const message = `A bit expression cannot be the argument of the numeric function "${method.getName().toLowerCase()}"`;
     input.issues.push(syntaxIssue(input, source.getFirstToken(), message));
     return true;
@@ -71,7 +72,7 @@ export function checkBuiltinNumericArgument(
   let kind: string;
   if (Compare.isCharacterExpression(source, input)) {
     kind = "string";
-  } else if (Compare.isBitExpression(source)) {
+  } else if (isBitExpression(source)) {
     kind = "bit";
   } else {
     return false;

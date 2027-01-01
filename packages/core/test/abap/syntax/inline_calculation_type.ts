@@ -87,9 +87,9 @@ describe("syntax.ts, inline declaration from a calculation, the calculation type
     });
   }
 
-  // a bit expression stays byte-like
+  // a bit expression is an xstring, whatever the types of its operands are
   it("DATA(result) = x BIT-AND x.", () => {
-    expect(typeOf(`DATA(result) = x BIT-AND x.`)).to.equal("x LENGTH 4");
+    expect(typeOf(`DATA(result) = x BIT-AND x.`)).to.equal("xstring");
   });
 
   it("DATA(result) = xs BIT-OR xs.", () => {

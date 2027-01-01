@@ -12,6 +12,7 @@ import {CGenericType, CharacterType, CLikeType, CSequenceType, DateType, HexType
 import {EnumType} from "../../types/basic/enum_type";
 import {TypeUtils} from "../_type_utils";
 import {hasGenericLength} from "../_substring_parameter";
+import {isBitExpression} from "../_bit_arithmetic";
 import {BuiltIn, BuiltinNumericKind} from "../_builtin";
 import {BuiltInCall} from "../_builtin_call";
 import {checkOperandParentheses, isArithmetic, parenthesized, startsWithParenthesis,
@@ -302,7 +303,7 @@ export class Compare {
                                    types: readonly (AbstractType | undefined)[], typeUtils: TypeUtils,
                                    input: SyntaxInput): string | undefined {
     const [left, right] = sources;
-    const withBitExpression = sources.some(s => this.isBitExpression(s));
+    const withBitExpression = sources.some(s => isBitExpression(s));
     const isByteLike = (s: ExpressionNode, i: number) => this.isTableBody(s) === false
       && (withBitExpression ? typeUtils.isByteLikeOperand(types[i]) : typeUtils.isByteLikeForCompare(types[i]));
     if (sources.every(isByteLike)) {
@@ -313,7 +314,7 @@ export class Compare {
         && this.isGenericDataObject(right, types[1], input)) {
       return undefined;
     } else if (this.isNumericFunctionOfDataObject(right, input)) {
-      if (this.isBitExpression(left)) {
+      if (isBitExpression(left)) {
         return "Incompatible types for comparison";
       } else if (this.fitsNumericFunction(left, types[0], typeUtils, input)) {
         return undefined;
@@ -337,7 +338,7 @@ export class Compare {
         || parenthesized(operand) !== undefined
         || this.isTableBody(operand)
         || this.isCalculation(operand, input)
-        || this.isBitExpression(operand)) {
+        || isBitExpression(operand)) {
       return false;
     }
     const call = BuiltInCall.fromSource(operand, input);
@@ -379,7 +380,7 @@ export class Compare {
       && !(field instanceof EnumType)
       && this.isTableBody(source) === false
       && this.isCalculation(source, input) === false
-      && this.isBitExpression(source) === false
+      && isBitExpression(source) === false
       && this.isCharacterExpression(source, input) === false;
   }
 
@@ -418,17 +419,6 @@ export class Compare {
     return returning instanceof StringType || returning instanceof CharacterType;
   }
 
-  // "a BIT-AND b", "BIT-NOT a", "bit-set( n )" or "boolx( bool = a = b bit = n )", also in parentheses
-  public static isBitExpression(source: ExpressionNode): boolean {
-    const operand = withoutParentheses(source);
-    const first = operand.getFirstChild();
-    if (first instanceof TokenNode && ["BIT", "BOOLX"].includes(first.getFirstToken().getStr().toUpperCase())) {
-      return true;
-    }
-    return operand.findDirectExpressions(Expressions.ArithOperator)
-      .some(o => o.concatTokens().toUpperCase().startsWith("BIT-"));
-  }
-
   // two operands without a comparison type, eg. a date and a time, also as operand and bound of BETWEEN. The
   // operators for character-like and byte-like operands, like CS or O, have their own rules
   private static lacksComparisonType(node: ExpressionNode, types: readonly (AbstractType | undefined)[],
@@ -454,14 +444,14 @@ export class Compare {
       return undefined;
     }
 
-    const expression = sources.find(s => this.isCharacterExpression(s, input) || this.isBitExpression(s));
+    const expression = sources.find(s => this.isCharacterExpression(s, input) || isBitExpression(s));
     if (expression === undefined) {
       return undefined;
     }
     for (const source of sources) {
       const call = BuiltInCall.fromSource(withoutParentheses(source), input);
       if (call !== undefined && BuiltInCall.isNumeric(call)) {
-        const kind = this.isBitExpression(expression) ? "bit" : "character-like";
+        const kind = isBitExpression(expression) ? "bit" : "character-like";
         return `Numeric function "${BuiltInCall.callName(call)}" cannot be compared with a ${kind} expression`;
       }
     }

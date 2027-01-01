@@ -1,7 +1,7 @@
 import * as Expressions from "../2_statements/expressions";
 import {ExpressionNode, TokenNode} from "../nodes";
 import {BuiltInCall} from "./_builtin_call";
-import {constructors} from "./_parenthesized_operand";
+import {constructors, withoutParentheses} from "./_parenthesized_operand";
 import {SyntaxInput, syntaxIssue} from "./_syntax_input";
 
 /** what is used in a calculation, including its operands in parentheses, but not the arguments of functions, methods
@@ -72,6 +72,17 @@ function collect(source: ExpressionNode, input: SyntaxInput, result: Calculation
       }
     }
   }
+}
+
+/** "a BIT-AND b", "BIT-NOT a", "bit-set( n )" or "boolx( bool = a = b bit = n )", also in parentheses */
+export function isBitExpression(source: ExpressionNode): boolean {
+  const operand = withoutParentheses(source);
+  const first = operand.getFirstChild();
+  if (first instanceof TokenNode && ["BIT", "BOOLX"].includes(first.getFirstToken().getStr().toUpperCase())) {
+    return true;
+  }
+  return operand.findDirectExpressions(Expressions.ArithOperator)
+    .some(o => o.concatTokens().toUpperCase().startsWith("BIT-"));
 }
 
 export function calculationOf(source: ExpressionNode, input: SyntaxInput): Calculation {

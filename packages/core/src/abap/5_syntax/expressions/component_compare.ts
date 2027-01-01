@@ -4,6 +4,7 @@ import {AbstractType} from "../../types/basic/_abstract_type";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {findUnderivableInOperand} from "../_in_operand";
 import {addInstanceOfReference} from "../_instance_of";
+import {componentSubstringType} from "../_component_substring";
 import {checkOperandParentheses} from "../_parenthesized_operand";
 import {ComponentChain} from "./component_chain";
 import {ComponentName} from "./component_name";
@@ -17,11 +18,13 @@ export type ComponentCompareTypes = {
 
 export class ComponentCompare {
 
+  /** forKey: the types are the ones of the substrings, if there is an offset or a length behind the components */
   public static runSyntax(
     node: ExpressionNode,
     input: SyntaxInput,
     leftType?: AbstractType,
-    rightType?: AbstractType): ComponentCompareTypes {
+    rightType?: AbstractType,
+    forKey = false): ComponentCompareTypes {
 
     const chain = node.findDirectExpression(Expressions.ComponentChainSimple);
     if (chain === undefined) {
@@ -30,7 +33,10 @@ export class ComponentCompare {
       return {fieldType: undefined, sourceType: undefined};
     }
 
-    const fieldType = ComponentChain.runSyntax(leftType, chain, input);
+    let fieldType = ComponentChain.runSyntax(leftType, chain, input);
+    if (forKey === true) {
+      fieldType = componentSubstringType(fieldType, chain, input);
+    }
     let sourceType: AbstractType | undefined = undefined;
     // the component gives the operand of IN no type, that is a ranges table
     const isIn = node.findDirectTokenByText("IN") !== undefined;
@@ -46,6 +52,9 @@ export class ComponentCompare {
           sourceType = ComponentName.runSyntax(sourceType, first, input);
         }
         sourceType = ComponentChain.runSyntax(sourceType, fieldChain, input);
+        if (forKey === true) {
+          sourceType = componentSubstringType(sourceType, fieldChain, input);
+        }
       } else {
         sourceType = Source.runSyntax(s, input, isIn ? undefined : fieldType);
         const underivable = isIn ? findUnderivableInOperand(s) : undefined;

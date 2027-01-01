@@ -9,6 +9,7 @@ import {StructureType, TableType, UnknownType, VoidType} from "../../types/basic
 import {ITableKey, TableAccessType, TableKeyType} from "../../types/basic/table_type";
 import {TypeUtils} from "../_type_utils";
 import {elementaryComponents} from "../_itab_where";
+import {componentName, ComponentPart, componentParts} from "../_component_substring";
 
 // FILTER type( itab [EXCEPT] [USING KEY key] [IN ftab [USING KEY key]] WHERE c1 op f1 [AND c2 op f2 ...] )
 export class FilterBody {
@@ -48,7 +49,7 @@ export class FilterBody {
 
     const before = input.issues.length;
     const compares = cond.findDirectExpressions(Expressions.ComponentCompare);
-    const operands = compares.map(c => ComponentCompare.runSyntax(c, input, inputRowType, filterRowType));
+    const operands = compares.map(c => ComponentCompare.runSyntax(c, input, inputRowType, filterRowType, true));
     if (input.issues.length === before) {
       this.checkCondition(node, compares, operands, types, input);
     }
@@ -72,7 +73,8 @@ export class FilterBody {
     const tableName = (ftabKey ? sources[1] : sources[0]).concatTokens();
     const key = this.findKey(node, ftabKey, table);
 
-    const names: string[] = [];
+    // the components of the table with the key
+    const chains: ExpressionNode[] = [];
     let onlyEquals = true;
     for (let i = 0; i < compares.length; i++) {
       const compare = compares[i];
@@ -99,7 +101,7 @@ export class FilterBody {
       if (isInitial === false || compare.findDirectTokenByText("NOT") !== undefined) {
         onlyEquals = onlyEquals && (operator === "=" || operator === "EQ");
       }
-      names.push((ftabKey ? source!.concatTokens() : chain.concatTokens()).toUpperCase());
+      chains.push(ftabKey ? source!.findDirectExpression(Expressions.FieldChain) || source! : chain);
 
       const {fieldType, sourceType} = operands[i];
       const typeUtils = new TypeUtils(input.scope);
@@ -130,32 +132,36 @@ export class FilterBody {
     // in key and condition alike
     const rowType = table.getRowType();
     const keyLeaves = key.keyFields.flatMap(f => elementaryComponents(f.toUpperCase(), rowType));
-    const covered: string[] = [];
-    for (let i = 0; i < names.length; i++) {
-      const leaves = elementaryComponents(names[i], rowType);
+    const covered: ComponentPart[] = [];
+    for (let i = 0; i < chains.length; i++) {
+      const name = componentName(chains[i]);
+      const text = chains[i].concatTokens();
+      const isSubstring = text.toUpperCase() !== name;
+      const parts = componentParts(chains[i], rowType, input);
       const type = ftabKey ? operands[i].sourceType : operands[i].fieldType;
-      if ((type instanceof VoidType || type instanceof UnknownType) && leaves.includes(names[i]) === false) {
+      if (parts === undefined
+          || ((type instanceof VoidType || type instanceof UnknownType)
+          && (isSubstring === true || parts.some(p => p.leaf === name) === false))) {
         // a component of something not known
         return;
-      } else if (withTable === false && names[i] === "TABLE_LINE" && rowType instanceof StructureType) {
+      } else if (withTable === false && isSubstring === false && name === "TABLE_LINE" && rowType instanceof StructureType) {
         const message = "FILTER, table_line of a structured line cannot be compared with an operand";
         input.issues.push(syntaxIssue(input, compares[i].getFirstToken(), message));
         return;
-      } else if (leaves.some(l => keyLeaves.includes(l) === false)) {
-        const message = `FILTER, "${names[i].toLowerCase()}" is not a component of key "${key.name}" of "${tableName}"`;
+      } else if (parts.some(p => keyLeaves.includes(p.leaf) === false)) {
+        const message = `FILTER, "${text.toLowerCase()}" is not a component of key "${key.name}" of "${tableName}"`;
         input.issues.push(syntaxIssue(input, compares[i].getFirstToken(), message));
         return;
-      } else if (leaves.some(l => covered.includes(l))) {
-        const message = `FILTER, key component "${names[i].toLowerCase()}" is specified twice`;
+      } else if (parts.some(p => covered.some(c => c.leaf === p.leaf && c.from < p.to && p.from < c.to))) {
+        const message = `FILTER, key component "${text.toLowerCase()}" is specified twice`;
         input.issues.push(syntaxIssue(input, compares[i].getFirstToken(), message));
         return;
       }
-      covered.push(...leaves);
+      covered.push(...parts);
     }
 
     // a sorted key from its first component on, a hashed key in full and only with =
-    const needed = key.type === TableAccessType.hashed ? keyLeaves : keyLeaves.slice(0, covered.length);
-    const missing = needed.find(f => covered.includes(f) === false);
+    const missing = this.findMissing(keyLeaves, covered, key.type === TableAccessType.hashed);
     if (missing !== undefined) {
       const message = `FILTER, component "${missing.toLowerCase()}" of key "${key.name}" of "${tableName}" is missing`;
       input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
@@ -163,6 +169,30 @@ export class FilterBody {
       const message = `FILTER, the hashed key "${key.name}" of "${tableName}" is only possible with =`;
       input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
     }
+  }
+
+  // The first component of the key which is not covered as needed. The conditions are expected to use as many components
+  // of the key, from the first one on, as there are conditions, and one has to begin at the start of each of them:
+  // "a(1) = .. AND a+1(1) = .." of a sorted key with a and b also needs b, and a substring of several components,
+  // "g(4) = ..", counts for the first one, so it is not possible in front of a further condition
+  private static findMissing(keyLeaves: readonly string[], covered: readonly ComponentPart[], full: boolean): string | undefined {
+    const conditions = covered.filter(c => c.first).length;
+    const last = full ? keyLeaves.length : Math.max(...covered.map(c => keyLeaves.indexOf(c.leaf)));
+
+    return keyLeaves.find((leaf, index) => {
+      const parts = covered.filter(c => c.leaf === leaf).sort((a, b) => a.from - b.from);
+      if (index < conditions && parts.some(p => p.first && p.from === 0) === false) {
+        return true;
+      }
+      let reach = 0;
+      for (const part of parts) {
+        if (part.from !== reach) {
+          return true;
+        }
+        reach = part.to;
+      }
+      return index < last && reach !== Infinity;
+    });
   }
 
   // the USING KEY in front of IN is for itab, the one behind IN for ftab

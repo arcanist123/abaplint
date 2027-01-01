@@ -1306,6 +1306,39 @@ export function stopBefore(t1: string, t2: string): IStatementRunnable {
   return new StopBefore2(t1, t2);
 }
 
+// Passes through results where the next token is NOT the word, or where it is followed by one of the exceptions.
+class StopBeforeUnless implements IStatementRunnable {
+  private readonly word: string;
+  private readonly exceptions: string[];
+
+  public constructor(word: string, exceptions: string[]) {
+    this.word = word.toUpperCase();
+    this.exceptions = exceptions.map(e => e.toUpperCase());
+  }
+
+  public listKeywords(): string[] { return []; }
+  public getUsing(): string[] { return []; }
+
+  public run(r: Result[]): Result[] {
+    // only copy when something is filtered out
+    return r.some(input => this.stops(input)) ? r.filter(input => this.stops(input) === false) : r;
+  }
+
+  private stops(input: Result): boolean {
+    return input.peek()?.getUpperStr() === this.word
+      && this.exceptions.includes(input.peekAt(1)?.getUpperStr() ?? "") === false;
+  }
+
+  public railroad() { return "Railroad.Terminal('stopBefore(" + this.word + " unless " + this.exceptions.join("|") + ")')"; }
+  public toStr() { return "stopBeforeUnless(" + this.word + "," + this.exceptions.join(",") + ")"; }
+  public first() { return [""]; }
+}
+
+/** stops in front of the word, but not if one of the exceptions follows it */
+export function stopBeforeUnless(word: string, ...exceptions: string[]): IStatementRunnable {
+  return new StopBeforeUnless(word, exceptions);
+}
+
 class StopBefore1 implements IStatementRunnable {
   private readonly words: string[];
   public constructor(words: string[]) { this.words = words.map(w => w.toUpperCase()); }

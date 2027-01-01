@@ -1,4 +1,4 @@
-import {seq, ver, Expression, alt, starPrio, altPrio, tok, optPrio, stopBefore, AlsoIn} from "../combi";
+import {seq, ver, Expression, alt, starPrio, altPrio, tok, optPrio, stopBefore, stopBeforeUnless, AlsoIn} from "../combi";
 import {Constant, SQLAsName, SQLField, SQLFieldName, Dynamic} from ".";
 import {Release} from "../../../version";
 import {IStatementRunnable} from "../statement_runnable";
@@ -12,7 +12,12 @@ export class SQLFieldList extends Expression {
     // "a~f1,( a~f1 && a~f2 ) AS combined", the comma touches the parenthesis, rule ParserMissingSpace reports it
     const commaParenExpression = seq(tok(ParenLeftW), SQLField, tok(WParenRightW), optPrio(as));
     const nev = ver(Release.v740sp05, starPrio(seq(",", altPrio(SQLField, commaParenField, commaParenExpression))), {also: AlsoIn.OpenABAP});
-    const old = starPrio(seq(stopBefore("UP", "TO"), SQLField));
+    // without commas an addition can follow directly, "connection", "package", and "bypassing" can also be names of columns
+    const noAddition = seq(stopBefore("UP", "TO"),
+                           stopBefore("PACKAGE", "SIZE"),
+                           stopBefore("BYPASSING", "BUFFER"),
+                           stopBeforeUnless("CONNECTION", "FROM", "INTO", "APPENDING", "AS"));
+    const old = starPrio(seq(noAddition, SQLField));
 
     return altPrio("*",
                    Dynamic,

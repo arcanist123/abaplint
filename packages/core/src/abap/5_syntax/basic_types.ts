@@ -465,6 +465,18 @@ export class BasicTypes {
       secondary: secondaryKeys,
     };
 
+    if (text.includes(" WITHOUT FURTHER SECONDARY KEYS")) {
+      options.furtherKeys = false;
+    } else if (text.includes(" WITH FURTHER SECONDARY KEYS")) {
+      options.furtherKeys = true;
+    } else if (type === TableAccessType.sorted
+        && isNamed === false
+        && firstKey !== undefined
+        && / (NON-)?UNIQUE /.test(firstKey.concatTokens().toUpperCase()) === false) {
+      // without UNIQUE or NON-UNIQUE the type is generic, as far as we know it takes further secondary keys then
+      options.furtherKeys = true;
+    }
+
     const initialSize = node.findFirstExpression(Expressions.TypeTable)?.findExpressionAfterToken("SIZE");
     if (initialSize !== undefined) {
       options.initialSize = this.constantInitialSize(initialSize);

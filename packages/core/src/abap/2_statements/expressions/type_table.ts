@@ -21,10 +21,13 @@ export class TypeTable extends Expression {
                         optPrio("REF TO"),
                         TypeName);
 
-    // the additions can be in any order, but the keys are next to each other
+    // only for TYPES, the syntax check reports it in DATA, CLASS-DATA, STATICS, CONSTANTS and FIELD-SYMBOLS
+    const further = seq(alt("WITHOUT", "WITH"), "FURTHER SECONDARY KEYS");
+
+    // the additions can be in any order, but the keys are next to each other, and "further" is directly behind them
     // a maximum of 15 secondary table keys can be defined
     // "WITH" is not allowed as a field name in keys
-    const additions = opt(per(header, initial, plusPrio(TypeTableKey), value, readOnly));
+    const additions = opt(per(header, initial, altPrio(seq(plusPrio(TypeTableKey), optPrio(further)), further), value, readOnly));
 
     const likeType = seq(opt(alt("STANDARD", "HASHED", "INDEX", "SORTED", "ANY")),
                          "TABLE OF",

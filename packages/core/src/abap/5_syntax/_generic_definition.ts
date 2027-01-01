@@ -18,19 +18,21 @@ export function voidIfGeneric(token: AbstractToken, type: AbstractType, message:
 
 /** DATA, STATICS etc. without a primary key, or typed with a standard table type with a generic key, give a
  * standard table with the standard key, abapdata_keydef: "The primary table key is then defined automatically
- * as a non-unique standard key" */
+ * as a non-unique standard key". A data object has no further secondary keys */
 export function withStandardKey(found: TypedIdentifier): TypedIdentifier {
   const type = found.getType();
   if (!(type instanceof TableType)) {
     return found;
   }
   const options = type.getOptions();
-  if (options.keyType !== TableKeyType.user
-      || options.primaryKey?.type !== TableAccessType.standard
-      || options.primaryKey.keyFields.length > 0) {
+  const standardKey = options.keyType === TableKeyType.user
+    && options.primaryKey?.type === TableAccessType.standard
+    && options.primaryKey.keyFields.length === 0;
+  if (standardKey === false && options.furtherKeys === undefined) {
     return found;
   }
-  const bound = new TableType(type.getRowType(), {...options, keyType: TableKeyType.default},
+  const bound = new TableType(type.getRowType(),
+                              {...options, furtherKeys: undefined, keyType: standardKey ? TableKeyType.default : options.keyType},
                               type.getQualifiedName(), type.getDescription(), type.getDDICName());
   return new TypedIdentifier(found.getToken(), found.getFilename(), bound, found.getMeta(), found.getValue());
 }

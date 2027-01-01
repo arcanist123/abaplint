@@ -2,6 +2,7 @@ import * as Expressions from "../../2_statements/expressions";
 import {StatementNode} from "../../nodes";
 import {TypedIdentifier} from "../../types/_typed_identifier";
 import {DataDefinition} from "../expressions/data_definition";
+import {TypeTable} from "../expressions/type_table";
 import {UnknownType} from "../../types/basic/unknown_type";
 import {definitionToken} from "../_dashed_variable";
 import {CheckSyntaxKey, SyntaxInput, syntaxIssue} from "../_syntax_input";
@@ -15,6 +16,7 @@ export class Data {
     const name = node.findFirstExpression(Expressions.DefinitionName);
     const dd = node.findFirstExpression(Expressions.DataDefinition);
     if (dd) {
+      TypeTable.checkNoFurtherKeys(dd, "DATA", input);
       const id = DataDefinition.runSyntax(dd, input);
       checkReservedName(id?.getToken(), input);
       if (id && this.isOnlyDigits(id.getName()) && this.allowOnlyDigitsName(node, input) === false) {

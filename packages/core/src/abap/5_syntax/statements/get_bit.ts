@@ -7,14 +7,16 @@ import {IntegerType} from "../../types/basic";
 import {InlineData} from "../expressions/inline_data";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {TypeUtils} from "../_type_utils";
+import {runIntegerOperand} from "../_operand_position";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 
 export class GetBit implements StatementSyntax {
   public runSyntax(node: StatementNode, input: SyntaxInput): void {
 
+    const position = node.findExpressionAfterToken("BIT");
     let lastType: AbstractType | undefined = undefined;
     for (const s of node.findDirectExpressions(Expressions.Source)) {
-      lastType = Source.runSyntax(s, input);
+      lastType = s === position ? runIntegerOperand(s, input) : Source.runSyntax(s, input);
     }
 
     if (lastType && new TypeUtils(input.scope).isCharOrByteLike(lastType, true) === false) {

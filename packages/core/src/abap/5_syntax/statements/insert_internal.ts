@@ -15,6 +15,7 @@ import {referenceInto, referenceIntoTarget} from "../_reference_into";
 import {TypeUtils} from "../_type_utils";
 import {booleanFunction} from "../_boolean_function";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
+import {runIntegerOperand} from "../_operand_position";
 import {checkFieldSymbolTyping} from "../_typing_check";
 
 export class InsertInternal implements StatementSyntax {
@@ -64,7 +65,9 @@ export class InsertInternal implements StatementSyntax {
       }
     }
     checkParenthesizedOperand(source, input);
-    const sourceType = source ? Source.runSyntax(source, input, targetType) : targetType;
+    // the operand of LINES OF is a table, it gives no type to "#"
+    const lines = node.findDirectTokenByText("LINES") !== undefined;
+    const sourceType = source ? Source.runSyntax(source, input, lines ? undefined : targetType) : targetType;
 
     if (targetType === undefined
         && !(sourceType instanceof TableType)
@@ -141,7 +144,8 @@ export class InsertInternal implements StatementSyntax {
       if (s === source) {
         continue;
       }
-      Source.runSyntax(s, input, targetType);
+      // INDEX, and FROM, TO and STEP of LINES OF
+      runIntegerOperand(s, input);
     }
 
   }

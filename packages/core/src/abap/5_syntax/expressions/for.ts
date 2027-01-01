@@ -14,6 +14,7 @@ import {checkDynamicKeyNames} from "../_using_key";
 import {IdentifierMeta, TypedIdentifier} from "../../types/_typed_identifier";
 import {ReferenceType} from "../_reference";
 import {Let} from "./let";
+import {runSources} from "../_operand_position";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {AbstractToken} from "../../1_lexer/tokens/abstract_token";
 
@@ -58,12 +59,7 @@ export class For {
     // the iteration expression, FOR i = 0 THEN i + 1
     checkParenthesizedOperand(node.findExpressionAfterToken("THEN"), input);
 
-    for (const s of node.findDirectExpressions(Expressions.Source)) {
-      if (handled.includes(s)) {
-        continue;
-      }
-      Source.runSyntax(s, input);
-    }
+    runSources(node, ["FROM", "TO", "STEP"], input, handled);
 
     for (const s of node.findDirectExpressions(Expressions.ComponentCond)) {
       ComponentCond.runSyntax(s, input);

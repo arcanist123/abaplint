@@ -7,6 +7,7 @@ import {FSTarget} from "../expressions/fstarget";
 import {ComponentCond} from "../expressions/component_cond";
 import {AnyType, StructureType, TableAccessType, TableType, UnknownType, VoidType} from "../../types/basic";
 import {referenceInto, referenceIntoTarget} from "../_reference_into";
+import {runIntegerOperand} from "../_operand_position";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {checkFieldSymbolTyping} from "../_typing_check";
 import {checkDynamicKeyNames, readDynamicNames, usesSecondaryKey} from "../_using_key";
@@ -31,12 +32,17 @@ export class ModifyInternal implements StatementSyntax {
 
     // the FROM work area has the row type of the table, used for inferring "#"
     const rowType = targetType instanceof TableType ? targetType.getRowType() : undefined;
+    const workAreaType = targetType instanceof VoidType ? targetType : rowType;
     const children = node.getChildren();
     for (let i = 0; i < children.length; i++) {
       const s = children[i];
       if (s instanceof ExpressionNode && s.get() instanceof Expressions.Source) {
         const isFrom = children[i - 1]?.concatTokens().toUpperCase() === "FROM";
-        Source.runSyntax(s, input, isFrom ? rowType : undefined);
+        if (isFrom) {
+          Source.runSyntax(s, input, workAreaType);
+        } else {
+          runIntegerOperand(s, input);
+        }
       }
     }
 

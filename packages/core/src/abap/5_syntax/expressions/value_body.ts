@@ -8,6 +8,8 @@ import {Let} from "./let";
 import {FieldAssignment} from "./field_assignment";
 import {AnyType, CharacterType, DecFloat16Type, DecFloat34Type, DecFloatType, FloatType, HexType, Integer8Type, IntegerType, NGenericType, NumericType, PackedType, StringType, TableAccessType, TableType, UnknownType, VoidType, XStringType} from "../../types/basic";
 import {CheckSyntaxKey, SyntaxInput, syntaxIssue} from "../_syntax_input";
+import {runOperand, runSources} from "../_operand_position";
+import {recordResultType} from "../_result_type";
 import {TypeUtils} from "../_type_utils";
 import {checkDynamicKeyNames} from "../_using_key";
 
@@ -101,12 +103,16 @@ export class ValueBody {
       }
     }
 
+    const completeType = targetType instanceof UnknownType || targetType?.isGeneric() === true ? undefined : targetType;
     let type: AbstractType | undefined = undefined; // todo, this is only correct if there is a single source in the body
     for (const s of node.findDirectExpressions(Expressions.Source)) {
+      // "VALUE #( itab[ 1 ] OPTIONAL )"
       type = Source.runSyntax(s, input, type);
+      recordResultType(node, type, s);
     }
     for (const s of node.findDirectExpression(Expressions.ValueBase)?.findDirectExpressions(Expressions.Source) || []) {
-      type = Source.runSyntax(s, input, type);
+      // # of the operand takes the type of the whole expression, if it is known
+      type = runOperand(s, type ?? completeType, input);
     }
 
     for (const foo of node.findDirectExpressions(Expressions.ValueBodyLine)) {
@@ -126,10 +132,12 @@ export class ValueBody {
 
       for (const l of foo.findDirectExpressions(Expressions.ValueBodyLines)) {
         checkDynamicKeyNames(l, input);
-        for (const s of l.findDirectExpressions(Expressions.Source)) {
-// LINES OF ?? todo, pass type,
-          Source.runSyntax(s, input);
+        // # of the table behind LINES OF takes the type of the whole expression too
+        const lines = l.findExpressionAfterToken("OF");
+        if (lines !== undefined) {
+          runOperand(lines, completeType, input);
         }
+        runSources(l, ["FROM", "TO", "STEP"], input, [lines]);
       }
       for (const s of foo.findDirectExpressions(Expressions.FieldAssignment)) {
         FieldAssignment.runSyntax(s, input, rowType);

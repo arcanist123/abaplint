@@ -7,6 +7,7 @@ import {BasicTypes} from "../basic_types";
 import {ReferenceType} from "../_reference";
 import {CheckSyntaxKey, SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {Let} from "./let";
+import {canBeReference} from "../_result_type";
 
 export class Cast {
   public static runSyntax(node: ExpressionNode, input: SyntaxInput, targetType: AbstractType | undefined): AbstractType {
@@ -31,7 +32,7 @@ export class Cast {
       const message = "Cast, child TypeNameOrInfer not found";
       input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
       return VoidType.get(CheckSyntaxKey);
-    } else if (typeName === "#" && targetType) {
+    } else if (typeName === "#" && targetType && canBeReference(targetType)) {
       tt = targetType;
     } else if (typeName === "#") {
       const message = "Cast, todo, infer type";

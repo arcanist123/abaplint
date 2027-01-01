@@ -1,5 +1,5 @@
 import * as Expressions from "../../2_statements/expressions";
-import {StatementNode} from "../../nodes";
+import {ExpressionNode, StatementNode} from "../../nodes";
 import {Target} from "../expressions/target";
 import {Source} from "../expressions/source";
 import {ComponentCompare} from "../expressions/component_compare";
@@ -8,6 +8,7 @@ import {StatementSyntax} from "../_statement_syntax";
 import {ILookupResult} from "../../../ddic";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {TableAccessType, TableType, VoidType} from "../../types/basic";
+import {runIntegerOperand, runOperand} from "../_operand_position";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {checkDynamicKeyNames, readDynamicNames, usesSecondaryKey} from "../_using_key";
 import {checkSecondaryKeyWhere} from "../_itab_where";
@@ -19,9 +20,14 @@ export class DeleteInternal implements StatementSyntax {
       return;
     }
 
-
+    // FROM is a line number, the work area of "DELETE TABLE itab FROM wa", or the work area of a database table, which is known
+    // below. INDEX, TO and STEP are line numbers
+    const from = node.findExpressionAfterToken("FROM");
+    const fromSource = from?.get() instanceof Expressions.Source ? from : undefined;
     for (const s of node.findDirectExpressions(Expressions.Source)) {
-      Source.runSyntax(s, input);
+      if (s !== fromSource) {
+        runIntegerOperand(s, input);
+      }
     }
 
     let targetType: AbstractType | undefined = undefined;
@@ -31,6 +37,7 @@ export class DeleteInternal implements StatementSyntax {
     const duplicates = node.findDirectTokenByText("DUPLICATES") !== undefined;
     if (target) {
       if (TableExpression.checkNotTable(input, target, "DELETE")) {
+        Source.runSyntax(fromSource, input);
         return;
       }
       const targetName = target.concatTokens();
@@ -42,6 +49,7 @@ export class DeleteInternal implements StatementSyntax {
         if (found?.object !== undefined) {
           tabl = found;
           input.scope.getDDICReferences().addUsing(input.scope.getParentObj(), {object: tabl.object});
+          Source.runSyntax(fromSource, input);
         }
       }
       if (tabl === undefined) {
@@ -50,6 +58,9 @@ export class DeleteInternal implements StatementSyntax {
           targetType = VoidType.get(targetName);
         } else {
           targetType = Target.runSyntax(target, input);
+        }
+        if (fromSource !== undefined) {
+          this.runFrom(fromSource, node, targetType, input);
         }
         // "DELETE itab." deletes the current line of a LOOP, which can be active in a caller. It is an implicit index operation
         // and does not use a header line
@@ -99,5 +110,18 @@ export class DeleteInternal implements StatementSyntax {
 
     readDynamicNames(node, input);
 
+  }
+
+  /** the source behind FROM, if it is not the work area of a database table */
+  private runFrom(source: ExpressionNode, node: StatementNode, targetType: AbstractType | undefined, input: SyntaxInput): void {
+    if (targetType instanceof VoidType) {
+      Source.runSyntax(source, input, targetType);
+    } else if (!(targetType instanceof TableType)) {
+      Source.runSyntax(source, input);
+    } else if (node.findDirectTokenByText("TABLE") !== undefined) {
+      runOperand(source, targetType.getRowType(), input);
+    } else {
+      runIntegerOperand(source, input);
+    }
   }
 }

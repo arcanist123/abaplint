@@ -11,6 +11,7 @@ import {Dynamic} from "../expressions/dynamic";
 import {StatementSyntax} from "../_statement_syntax";
 import {LoopGroupBy} from "../expressions/loop_group_by";
 import {AbstractType} from "../../types/basic/_abstract_type";
+import {runIntegerOperand} from "../_operand_position";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {checkDataReferenceTyping, checkFieldSymbolTyping} from "../_typing_check";
 import {checkSecondaryKeyWhere, checkWhereStringOffset} from "../_itab_where";
@@ -138,7 +139,8 @@ export class Loop implements StatementSyntax {
       if (s === firstSource) {
         continue;
       }
-      const type = Source.runSyntax(s, input);
+      // FROM, TO and STEP
+      const type = runIntegerOperand(s, input);
       if (withStep && Loop.checkIntegral(s, type, input) === true) {
         return;
       }

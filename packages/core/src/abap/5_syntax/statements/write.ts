@@ -1,6 +1,7 @@
 import * as Expressions from "../../2_statements/expressions";
 import {StatementNode} from "../../nodes";
 import {Source} from "../expressions/source";
+import {setOperandWithoutType} from "../_generic_conv";
 import {Target} from "../expressions/target";
 import {StatementSyntax} from "../_statement_syntax";
 import {Dynamic} from "../expressions/dynamic";
@@ -25,6 +26,7 @@ export class Write implements StatementSyntax {
 
     for (const s of node.findDirectExpressions(Expressions.Source)) {
       const issueCount = input.issues.length;
+      setOperandWithoutType(s);
       const type = Source.runSyntax(s, input);
 
       // "Arithmetic calculation not permitted here" on a system, while abs( x ) or lines( itab ) is fine

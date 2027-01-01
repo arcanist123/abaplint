@@ -27,7 +27,7 @@ import {checkConcatenationParentheses, checkParenthesizedOperand, constructors} 
 import {checkBitArithmetic} from "../_bit_arithmetic";
 import {checkFirstCalculationOperand, checkNextCalculationOperand} from "../_character_function_operand";
 import {prepareExact, recordOperandType} from "../_exact";
-import {inferGenericConv, inferGenericExact, isExactOperand, isGenericParameter, setExactOperand} from "../_generic_conv";
+import {inferGenericConv, inferGenericExact, isExactOperand, isGenericParameter, isOperandWithoutType, isTypeFromGeneric, setExactOperand, setOperandWithoutType} from "../_generic_conv";
 import {AttributeChain} from "./attribute_chain";
 import {Dereference} from "./dereference";
 import {Cast} from "./cast";
@@ -169,6 +169,9 @@ export class Source {
           }
           const bodyType = SwitchBody.runSyntax(node.findDirectExpression(Expressions.SwitchBody), input, foundType,
                                                 this.isInferredFromParameter(node, foundType, children));
+          if (this.reportThrowFirst(node, tok, foundType, signed || bitNots > 0 || this.isOperated(children), input)) {
+            return VoidType.get(CheckSyntaxKey);
+          }
           if (foundType === undefined || foundType.isGeneric()) {
             this.addIfInferred(node, input, bodyType);
           } else {
@@ -186,6 +189,9 @@ export class Source {
           }
           const bodyType = CondBody.runSyntax(node.findDirectExpression(Expressions.CondBody), input, foundType,
                                               this.isInferredFromParameter(node, foundType, children));
+          if (this.reportThrowFirst(node, tok, foundType, signed || bitNots > 0 || this.isOperated(children), input)) {
+            return VoidType.get(CheckSyntaxKey);
+          }
           if (foundType === undefined || foundType.isGeneric()) {
             this.addIfInferred(node, input, bodyType);
           } else {
@@ -444,6 +450,9 @@ export class Source {
           context = arithmetic === true ? this.infer(context, found, bit === false) : found;
         } else if (get instanceof Expressions.Source) {
           // "( VALUE #( ) )", an operand in parentheses that is the whole source takes the target type
+          if (arithmetic === true || concatenated === true) {
+            setOperandWithoutType(first);
+          }
           const found = Source.runSyntax(first, input, this.isParenthesizedOnly(node) ? targetType : undefined);
           if (arithmetic === true && this.reportNonNumericOperand(found, first, input)) {
             return VoidType.get(CheckSyntaxKey);
@@ -580,13 +589,8 @@ export class Source {
         || (foundType !== undefined && foundType.isGeneric() === false)) {
       return false;
     }
-    const body = node.findDirectExpression(Expressions.CondBody) ?? node.findDirectExpression(Expressions.SwitchBody);
-    let result = body?.findExpressionAfterToken("THEN");
-    if (result?.get() instanceof Expressions.Let) {
-      const children = body!.getChildren();
-      result = children[children.indexOf(result) + 1] as ExpressionNode | undefined;
-    }
-    if (!(result instanceof ExpressionNode) || !(result.get() instanceof Expressions.Source)) {
+    const result = this.findFirstResult(node);
+    if (!(result?.get() instanceof Expressions.Source)) {
       return false;
     }
     const first = result.getFirstChild();
@@ -601,6 +605,36 @@ export class Source {
     }
     const keyword = node.getFirstToken().getStr().toUpperCase();
     const message = `No type can be derived for "${keyword} #", its first result is calculated`;
+    input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
+    return true;
+  }
+
+  /** the result behind the first THEN of COND or SWITCH, a source or a THROW */
+  private static findFirstResult(node: ExpressionNode): ExpressionNode | undefined {
+    const body = node.findDirectExpression(Expressions.CondBody) ?? node.findDirectExpression(Expressions.SwitchBody);
+    const result = body?.findExpressionAfterToken("THEN");
+    if (body !== undefined && result?.get() instanceof Expressions.Let) {
+      const children = body.getChildren();
+      return children[children.indexOf(result) + 1] as ExpressionNode | undefined;
+    }
+    return result;
+  }
+
+  /** "DATA(foo) = COND #( WHEN ... THEN THROW ... )", a THROW behind the first THEN gives # no type. Only reported where the
+   * operand position is known to give none either, and for a parameter of a generic type # cannot be derived from.
+   * Returns true if reported
+   * @param operated the expression is an operand of a calculation */
+  private static reportThrowFirst(node: ExpressionNode, keyword: string, foundType: AbstractType | undefined,
+                                  operated: boolean, input: SyntaxInput): boolean {
+    const underivable = foundType === undefined
+      ? operated || isOperandWithoutType(node)
+      : isGenericParameter(node) && isTypeFromGeneric(foundType, input) === false;
+    if (underivable === false
+        || node.findDirectExpression(Expressions.TypeNameOrInfer)?.concatTokens() !== "#"
+        || !(this.findFirstResult(node)?.get() instanceof Expressions.Throw)) {
+      return false;
+    }
+    const message = `No type can be derived for "${keyword} #", its first result is a THROW`;
     input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
     return true;
   }

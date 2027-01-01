@@ -10,6 +10,7 @@ import {CheckSyntaxKey, SyntaxInput, syntaxIssue} from "../_syntax_input";
 import * as Tokens from "../../1_lexer/tokens";
 import {checkParenthesizedOperand} from "../_parenthesized_operand";
 import {BuiltInCall} from "../_builtin_call";
+import {setOperandWithoutType} from "../_generic_conv";
 
 // options with keywords, "ALIGN = LEFT", their value can also be given dynamically
 const KEYWORD_OPTIONS = ["ALIGN", "CASE", "SIGN", "ZERO", "XSD", "STYLE", "ALPHA", "NUMBER", "DATE", "TIME", "TIMESTAMP"];
@@ -28,6 +29,7 @@ export class StringTemplate {
         const s = child.findDirectExpression(Expressions.Source);
         checkParenthesizedOperand(s, input);
         // the embedded expression gives # no type, "|{ COND #( ... ) }|"
+        setOperandWithoutType(s);
         const type = Source.runSyntax(s, input);
         const underivable = this.findUnderivable(s);
         if (underivable !== undefined) {

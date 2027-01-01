@@ -244,6 +244,74 @@ statementVersionFail([
   "n = n -(dyn)",
 ].map(set => ({abap: "UPDATE ztab SET " + set + ".", rel: Release.v816})), "UPDATE SET, not possible with a minus");
 
+statementVersionOk([
+  "n = n +'5'",
+  "n = n +`5`",
+  "n = n +'5'(001)",
+  "n = n +''",
+  "n = n +``",
+  "n = n +' '",
+  "n = n +'5 '",
+  "n = n +'a''b'",
+  "n = n +`5``6`",
+  "n = n +'5' & '6'",
+  "n = n +'5'&'6'",
+  "n = n +`5` & `6`",
+  "n = n +'5' & '6'(001)",
+  "ztab~n = ztab~n +'5'",
+  "n = ztab~n +'5'",
+  "n = n +'5' WHERE c = 'a'",
+  "n = n +'5' WHERE c = @c",
+  "n = n +'5' m = m +'1'",
+  "n = n +'5' m = m -i",
+  "n = n +'5', m = m +'1'",
+  "n = n +'5', m = 1",
+  "n = n +'5', m = abs( m )",
+  "n = n +'5' (dyn)",
+  "(dyn) n = n +'5'",
+  "n = n +'5', (dyn)",
+  "(dyn), n = n +'5'",
+  "n = n + '5'",
+  "n = n + i",
+  "n = n + -5",
+  "n = +5",
+].map(set => ({abap: "UPDATE ztab SET " + set + ".", rel: Release.v816})), "UPDATE SET, a literal directly behind a plus", Statements.UpdateDatabase);
+
+statementVersionOk([
+  {abap: "UPDATE ztab SET n = n +'5'.", rel: Release.v702},
+  {abap: "UPDATE (tab) SET n = n +'5' WHERE (cond).", rel: Release.v816},
+], "UPDATE SET, a literal directly behind a plus, additions", Statements.UpdateDatabase);
+
+statementVersionFail([
+  "n = n +text-001",
+  "n = n +INT4`5`",
+  "n = n +ztab~m",
+  "n = n +abs( 1 )",
+  "n = n +<f>",
+  "n = n +@i",
+  "n = n +( '5' )",
+  "n = n +|5|",
+  "n = n+'5'",
+  "n = n++'5'",
+  "n = n ++'5'",
+  "n = n + +'5'",
+  "n = n - +'5'",
+  "n = +'5'",
+  "n = '5' +'5'",
+  "n = 5 +'5'",
+  "n = @i +'5'",
+  "n = abs( n ) +'5'",
+  "n = ( n ) +'5'",
+  "n = ( n +'5' )",
+  "n = n +'5' + 1",
+  "n = n +'5' +'5'",
+  "n = n +'5' - i",
+  "n = n +'5' -i",
+  "n = n +'5'-1",
+  "n = n - i +'5'",
+  "n = n -i +'5'",
+].map(set => ({abap: "UPDATE ztab SET " + set + ".", rel: Release.v816})), "UPDATE SET, not possible with a plus");
+
 describe("UPDATE SET, tree", () => {
   const tree = (abap: string) => {
     const file = new Registry().addFile(new MemoryFile("zfoo.prog.abap", abap)).parse().getFirstObject() as ABAPObject;
@@ -257,6 +325,14 @@ describe("UPDATE SET, tree", () => {
       const blank = tree("UPDATE ztab SET n = n - " + operand + ".");
       expect(blank[0]).to.equal("UpdateDatabase");
       expect(tree("UPDATE ztab SET n = n -" + operand + ".")).to.deep.equal(blank);
+    });
+  }
+
+  for (const operand of ["'5'", "`5`", "''", "'5'(001)", "'5' & '6'", "`5` & `6`", "'5' m = 1", "'5', (dyn)"]) {
+    it("the same with and without a blank behind the plus, " + operand, () => {
+      const blank = tree("UPDATE ztab SET n = n + " + operand + ".");
+      expect(blank[0]).to.equal("UpdateDatabase");
+      expect(tree("UPDATE ztab SET n = n +" + operand + ".")).to.deep.equal(blank);
     });
   }
 });

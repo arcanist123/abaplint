@@ -3,13 +3,12 @@ import * as Expressions from "../../2_statements/expressions";
 import {Source} from "./source";
 import {checkParenthesizedOperand} from "../_parenthesized_operand";
 import {RaiseMessage} from "../_raise_message";
-import {CheckSyntaxKey, SyntaxInput, syntaxIssue} from "../_syntax_input";
+import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {AbstractType} from "../../types/basic/_abstract_type";
-import {VoidType} from "../../types/basic";
 import {Let} from "./let";
 import {Throw} from "./throw";
 import {resultLets, runResult} from "../_result_let";
-import {inferGenericResult} from "../_generic_conv";
+import {inferGenericResult, setOperandWithoutType} from "../_generic_conv";
 import {isConstant} from "../_constant_operand";
 import {ObjectOriented} from "../_object_oriented";
 import {TokenNode} from "../../nodes";
@@ -35,33 +34,28 @@ export class SwitchBody {
     // the LET bindings in front of a result are visible only in that result
     const lets = resultLets(node);
 
-    const afterThen = node.findExpressionAfterToken("THEN");
-    const thenSource = afterThen?.get() instanceof Expressions.Let
-      ? [...lets.entries()].find(([, l]) => l === afterThen)?.[0]
-      : afterThen;
-    if (!(thenSource?.get() instanceof Expressions.Source)) {
-      const message = "SwitchBody, unexpected";
-      input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
-      if (scoped === true) {
-        input.scope.pop(node.getLastToken().getEnd());
-      }
-      return VoidType.get(CheckSyntaxKey);
-    }
     for (const s of node.findDirectExpressions(Expressions.Source)) {
       checkParenthesizedOperand(s, input);
     }
-    const then = thenSource;
-    const type = runResult(then, lets, input, () => generic === true && targetType !== undefined
-      ? inferGenericResult(then, targetType, input, target => Source.runSyntax(then, input, target))
-      : Source.runSyntax(then, input, targetType));
+
+    // the first result with a value, a THROW in front of it does not give a type
+    const results = this.findResults(node);
+    const then = results.find(r => r.get() instanceof Expressions.Source);
+    let type: AbstractType | undefined = undefined;
+    if (then !== undefined) {
+      type = runResult(then, lets, input, () => generic === true && targetType !== undefined
+        ? inferGenericResult(then === results[0] ? then : undefined, targetType, input, target => Source.runSyntax(then, input, target))
+        : Source.runSyntax(then, input, targetType));
+    }
     const laterType = generic === true ? type ?? targetType : targetType ?? type;
 
     const operand = node.findDirectExpression(Expressions.Source);
     for (const s of node.findDirectExpressions(Expressions.Source)) {
-      if (s === thenSource) {
+      if (s === then) {
         continue;
       } else if (s === operand) {
         // the operand gives # no type, "SWITCH #( COND #( ... ) WHEN 5 THEN 1 )"
+        setOperandWithoutType(s);
         Source.runSyntax(s, input);
         continue;
       }
@@ -94,6 +88,21 @@ export class SwitchBody {
     }
 
     return type;
+  }
+
+  /** the results behind THEN and ELSE, a source or a THROW, without the LET expressions in front of them */
+  private static findResults(node: ExpressionNode): ExpressionNode[] {
+    const ret: ExpressionNode[] = [];
+    let expected = false;
+    for (const child of node.getChildren()) {
+      if (child instanceof TokenNode) {
+        expected = ["THEN", "ELSE"].includes(child.concatTokens().toUpperCase());
+      } else if (expected === true && !(child.get() instanceof Expressions.Let)) {
+        ret.push(child);
+        expected = false;
+      }
+    }
+    return ret;
   }
 
   /** A literal, also literals joined with "&", or a constant, also a component of a structured one.

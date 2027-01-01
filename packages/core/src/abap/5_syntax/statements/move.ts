@@ -7,6 +7,7 @@ import {AbstractType} from "../../types/basic/_abstract_type";
 import {StatementSyntax} from "../_statement_syntax";
 import {TypeUtils} from "../_type_utils";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
+import {setOperandWithoutType} from "../_generic_conv";
 import {checkDataReferenceTyping} from "../_typing_check";
 import {Dereference} from "../expressions/dereference";
 import {AnyType, DataType, ObjectReferenceType, TableType} from "../../types/basic";
@@ -39,6 +40,8 @@ export class Move implements StatementSyntax {
     const source = node.findDirectExpression(Expressions.Source);
     if (inline === undefined) {
       setTargetOfExact(source, lastTarget, targetType, input);
+    } else {
+      setOperandWithoutType(source);
     }
     const checkExact = prepareExactStatement(node, input);
     let sourceType = source ? Source.runSyntax(source, input, targetType) : undefined;

@@ -189,6 +189,12 @@ function typeOfGeneric(generic: AbstractType, input: SyntaxInput): AbstractType 
   return undefined;
 }
 
+/** # of an actual parameter takes its type from the generic type of the parameter, if the operand does not give one.
+ * For tables it depends on the kind and the key, they are not distinguished here */
+export function isTypeFromGeneric(generic: AbstractType, input: SyntaxInput): boolean {
+  return generic instanceof TableType || typeOfGeneric(generic, input) !== undefined;
+}
+
 /** The type # stands for in "CONV #( dobj )" passed to a parameter of a generic type, as described in the ABAP keyword
  * documentation, "CONV, Type Inference": an operand that matches the generic type keeps its type, for c, n, x and p the
  * length is derived from the operand, otherwise the generic type determines it. Undefined if nothing can be derived
@@ -273,6 +279,21 @@ export function inferGenericDeclaration(declared: AbstractType, generic: Abstrac
     return declared;
   }
   return typeOfGeneric(generic, input) ?? declared;
+}
+
+/** operands in positions that are known to give # no type, like "DATA(foo) = COND #( ... )". The absence of a target type
+ * alone does not tell, it is also missing where the type of the position is just not passed on, "DO COND #( ... ) TIMES" */
+const operandsWithoutType = new WeakSet<ExpressionNode>();
+
+/** Call before the operand is checked */
+export function setOperandWithoutType(operand: ExpressionNode | undefined): void {
+  if (operand !== undefined) {
+    operandsWithoutType.add(operand);
+  }
+}
+
+export function isOperandWithoutType(operand: ExpressionNode): boolean {
+  return operandsWithoutType.has(operand);
 }
 
 /** "EXACT #( ... )" as the operand of another EXACT */

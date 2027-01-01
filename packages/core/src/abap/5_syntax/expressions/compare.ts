@@ -20,6 +20,7 @@ import {addInstanceOfReference} from "../_instance_of";
 import {checkFunctionalCallParameters} from "./_check_functional_call";
 import {ReferenceType} from "../_reference";
 import {IdentifierMeta} from "../../types/_typed_identifier";
+import {setOperandWithoutType} from "../_generic_conv";
 
 const COMPARISON_OPERATORS = ["=", "EQ", "<>", "NE", "><", "<", "LT", ">", "GT", "<=", "LE", "=<", ">=", "GE", "=>"];
 // the comparison operators for character-like operands
@@ -52,7 +53,12 @@ export class Compare {
 
     // the operands are always checked, for their own errors and references
     const sourceTypes: (AbstractType | undefined)[] = [];
+    const isIn = node.findDirectTokenByText("IN") !== undefined;
     for (const t of sources) {
+      if (isIn === false) {
+        // the operand of IN has a message of its own
+        setOperandWithoutType(t);
+      }
       sourceTypes.push(Source.runSyntax(t, input));
     }
 

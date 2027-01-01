@@ -23,13 +23,13 @@ export function offsetLengthType(context: AbstractType | undefined, node: Expres
   const index = chain.indexOf(node);
   if (node.get() instanceof Expressions.FieldOffset) {
     const offset = FieldOffset.runSyntax(node, input);
-    return keepsTypeOfFieldSymbol(context, whole, chain, index, input)
+    return isUnbounded(node, input) || keepsTypeOfFieldSymbol(context, whole, chain, index, input)
       ? context
       : rangeSubstring(context, whole, offset, undefined, node, chain, input)
         ?? substringType(context, offset, undefined, node, chain, input);
   }
   const length = FieldLength.runSyntax(node, input);
-  return length !== 0 && keepsTypeOfFieldSymbol(context, whole, chain, index, input)
+  return isUnbounded(node, input) || (length !== 0 && keepsTypeOfFieldSymbol(context, whole, chain, index, input))
     ? context
     : rangeSubstring(context, whole, undefined, length, node, chain, input)
       ?? substringType(context, undefined, length, node, chain, input);
@@ -191,14 +191,24 @@ export function substringType(
   return context;
 }
 
-// The source of ASSIGN and the target of WRITE TO can have a substring length of 0, and an offset or length outside
-// of the field behind a field symbol, for ASSIGN also behind a component of it, "<fs>-comp(5)".
+// The source of ASSIGN can have a substring length of 0, and an offset or length outside of the field behind a field symbol
+// or a component of it, "<fs>-comp(5)".
 // With RANGE behind ASSIGN, "range" has the limits to use instead of the ones of the field.
 // Returns the input to check such an operand with, an operand nested in it, eg. a method argument, is checked as usual
 export function allowLooseSubstring(input: SyntaxInput, operand: ExpressionNode, range?: SubstringRange): SyntaxInput {
-  const chain = operand.get() instanceof Expressions.Target ? operand
-    : operand.findDirectExpression(Expressions.FieldChain) || operand.findDirectExpression(Expressions.AttributeChain);
+  const chain = operand.findDirectExpression(Expressions.FieldChain) || operand.findDirectExpression(Expressions.AttributeChain);
   return {...input, looseSubstring: chain, substringRange: range};
+}
+
+// The target of WRITE TO and the name in SUBMIT (name) can have any offset and length, as far as known they are only compared
+// with the field at runtime. The operand keeps the type of the whole field. "chain" is the target or field chain with the
+// offset and length. Returns the input to check it with, an operand nested in it is checked as usual
+export function ignoreSubstringBounds(input: SyntaxInput, chain: ExpressionNode): SyntaxInput {
+  return {...input, unboundedSubstring: chain};
+}
+
+function isUnbounded(offsetOrLength: INode, input: SyntaxInput): boolean {
+  return input.unboundedSubstring?.getChildren().includes(offsetOrLength) === true;
 }
 
 function isLoose(offsetOrLength: INode, input: SyntaxInput): boolean {
@@ -305,7 +315,7 @@ function keepsTypeOfFieldSymbol(context: AbstractType | undefined, whole: Abstra
     && numericTypeName(context) === undefined
     // the length "*" is the rest of the field, so there has to be one, "<fs>+4(*)"
     && !(children[index].get() instanceof Expressions.FieldOffset && children.some(isFullLength))
-    && (between.length === 0 || (symbol.get() instanceof Expressions.SourceFieldSymbol && between.every(isComponentAccess)));
+    && between.every(isComponentAccess);
 }
 
 // "-comp", but not "->attr", "->*" or a table expression, the memory area behind these is not the one of the field symbol

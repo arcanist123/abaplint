@@ -802,6 +802,9 @@ export class TypeUtils {
         || source instanceof VoidType
         || source instanceof AnyType
         || source instanceof DataType
+        // these can be packed at runtime
+        || source instanceof SimpleType
+        || source instanceof NumericGenericType
         || source instanceof UnknownType
         || this.isPackedLiteral(source, node);
     }
@@ -1730,6 +1733,7 @@ export class TypeUtils {
     // the type check first, it is cheaper than walking the source and most arguments are compatible
     const targetType = parameter.getType();
     if (this.isReferenceCompatibleElementary(sourceType, targetType) === true
+        || this.fitsAnyLength(source, sourceType, targetType)
         || this.isDataObject(source, input) === false) {
       return false;
     }
@@ -1738,6 +1742,18 @@ export class TypeUtils {
       targetType.toABAP()}" of "${parameter.getName()}", passed by reference`;
     input.issues.push(syntaxIssue(input, source.getFirstToken(), message));
     return true;
+  }
+
+  /** true if the node is a field symbol typed c, n, x or p without a length, "FIELD-SYMBOLS <c> TYPE c.", and the parameter has
+   * the same built-in type: the field symbol has the length of what it points to, which is only known at runtime, so it fits
+   * every length. The type is the type of the node, the node is an actual parameter */
+  public fitsAnyLength(node: ExpressionNode, type: AbstractType | undefined, parameter: AbstractType | undefined): boolean {
+    const sameType = (type instanceof CharacterType && parameter instanceof CharacterType)
+      || (type instanceof NumericType && parameter instanceof NumericType)
+      || (type instanceof HexType && parameter instanceof HexType)
+      || (type instanceof PackedType && parameter instanceof PackedType);
+    return sameType
+      && this.scope.findVariable(node.concatTokens())?.getMeta().includes(IdentifierMeta.GenericLength) === true;
   }
 
   // a variable, a constant, an attribute, a component or a field symbol, without offset, length, table

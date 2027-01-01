@@ -17,7 +17,7 @@ import {checkOffsetLength} from "./_check_offset_length";
 import {checkTextSymbol} from "./_check_text_symbol";
 import {checkHeaderLine} from "./_check_header_line";
 import {checkStringExpression} from "./_check_string_expression";
-import {isSourceCompatible, isSubstringCompatible} from "../_substring_parameter";
+import {isSourceCompatible, isTargetCompatible} from "../_substring_parameter";
 import {BuiltInMethod} from "../_builtin";
 import {EnumType} from "../../types/basic/enum_type";
 import {UTCLongType} from "../../types/basic/utc_long_type";
@@ -202,8 +202,7 @@ export class MethodParameters {
         const message = "Could not determine target type";
         input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
         return;
-      } else if ((isSubstringCompatible(parameterType, item.target, input)
-          ?? new TypeUtils(input.scope).isAssignableStrict(parameterType, item.targetType)) === false) {
+      } else if (isTargetCompatible(item.target, item.targetType, parameterType, input) === false) {
         const message = "Method parameter type not compatible, " + item.name;
         input.issues.push(syntaxIssue(input, item.nameToken, message));
         return;
@@ -235,8 +234,7 @@ export class MethodParameters {
       this.requiredParameters?.delete(item.name);
 
       const typeUtils = new TypeUtils(input.scope);
-      if (item.targetType && ((isSubstringCompatible(parameterType, item.target, input)
-          ?? typeUtils.isAssignableStrict(parameterType, item.targetType)) === false
+      if (item.targetType && (isTargetCompatible(item.target, item.targetType, parameterType, input) === false
           // a CHANGING parameter is read and written, so a data reference is checked in both directions
           || (parameterType instanceof DataReference && item.targetType instanceof DataReference
             && typeUtils.isAssignableStrict(item.targetType, parameterType) === false))) {

@@ -14,6 +14,7 @@ TYPES: BEGIN OF ty_in,
          a TYPE i,
        END OF ty_in.
 TYPES tt TYPE STANDARD TABLE OF ty_in WITH EMPTY KEY.
+TYPES ty_c10 TYPE c LENGTH 10.
 TYPES: BEGIN OF ty_s,
          x  TYPE i,
          c  TYPE c LENGTH 10,
@@ -21,6 +22,7 @@ TYPES: BEGIN OF ty_s,
          ri TYPE REF TO ty_in,
          t  TYPE tt,
          o  TYPE REF TO lcl,
+         rc TYPE REF TO ty_c10,
        END OF ty_s.
 TYPES ty_rs TYPE REF TO ty_s.
 TYPES tts TYPE STANDARD TABLE OF ty_s WITH EMPTY KEY.
@@ -199,6 +201,48 @@ describe("syntax, a dynamic component behind CAST or a method call", () => {
     "n = CAST ty_s( r )->('RI')->('A').",
     "n = lcl=>getr( )->('RI')->('A').",
     "n = lcl=>gets( )-('RI')->('A').",
+    // an offset and length behind "->*"
+    ...["+1(2)", "(2)", "+1", "+1(*)", "(*)", "+n(n)", "+st-x(l->attr)", "+sy-index(1)", "(0)"].flatMap(part => [
+      `s = CAST ty_s( r )->('RC')->*${part}.`,
+      `s = lcl=>getr( )->('RC')->*${part}.`,
+      `s = CAST ty_s( r )->*-ri->('RC')->*${part}.`,
+    ]),
+    "s = CAST ty_s( r )->(s)->*+1(2).",
+    "s = lcl=>getr( )->(s)->*+1(2).",
+    "s = lcl=>gets( )-('RC')->*+1(2).",
+    "s = lcl=>gets( )-(n)->*+1(2).",
+    "s = l->inst( )->('RC')->*+1(2).",
+    "s = NEW lcl( )->('RC')->*+1(2).",
+    "s = CAST lcl( l )->('RC')->*+1(2).",
+    "s = lcl=>self( )->ar->('RC')->*+1(2).",
+    "s = lcl=>gets( )-ri->('RC')->*+1(2).",
+    "s = CAST ty_s( r )->ri->('RC')->*+1(2).",
+    "s = tab[ 1 ]-ri->('RC')->*+1(2).",
+    "s = CAST ty_s( r )->('RI')->('RC')->*+1(2).",
+    "s = CAST ty_s( r )->('IN')-('RC')->*+1(2).",
+    "s = lcl=>getr( )->('RI')->('RC')->*+1(2).",
+    "s = lcl=>getr( )->('IN')-('RC')->*(2).",
+    "s = CAST ty_s( r )->*-ri->(s)->('RC')->*(2).",
+    "n = CAST ty_s( r )->('RI')->* + 1.",
+    "n = CAST ty_s( r )->('RC')->*+1 + 1.",
+    "n = 1 + CAST ty_s( r )->('RC')->*+1(2) * 2.",
+    "n = - CAST ty_s( r )->('RC')->*+1(2).",
+    "s = CAST ty_s( r )->('RC')->*+1(2) && 'A'.",
+    "s = |{ CAST ty_s( r )->('RC')->*(2) WIDTH = 5 }|.",
+    "s = to_upper( CAST ty_s( r )->('RC')->*+1(2) ).",
+    "s = CONV string( CAST ty_s( r )->('RC')->*+1(2) ).",
+    "s = COND #( WHEN n = 1 THEN CAST ty_s( r )->('RC')->*+1(2) ).",
+    "s = ( CAST ty_s( r )->('RC')->*+1(2) ).",
+    "n = strlen( CAST ty_s( r )->('RC')->*+1(2) ).",
+    "IF CAST ty_s( r )->('RC')->*+1(2) = 'AB'. ENDIF.",
+    "IF 'AB' = CAST ty_s( r )->('RC')->*(2). ENDIF.",
+    "lcl=>takes( CAST ty_s( r )->('RC')->*+1(2) ).",
+    "lcl=>takes( lcl=>getr( )->('RC')->*+1(2) ).",
+    "wa = VALUE #( a = lcl=>getr( )->('RC')->*+1(2) ).",
+    "WRITE / CAST ty_s( r )->('RC')->*(2).",
+    "SPLIT CAST ty_s( r )->('RC')->*+1(2) AT 'A' INTO s s.",
+    "CAST ty_s( r )->('RC')->*+1(2) = 'AB'.",
+    "CLEAR CAST ty_s( r )->('RC')->*+1(2).",
     // operand positions
     "s = CAST ty_s( r )->('IN').",
     "itab = CAST ty_s( r )->('T').",
@@ -278,6 +322,10 @@ describe("syntax, a dynamic component behind CAST or a method call", () => {
     "n = CAST i( d )->('A').": "only possible behind a reference",
     "n = CAST tts( d )->('A').": "only possible behind a reference",
     "wa = NEW ty_s( )->('IN').": "NEW cannot be dereferenced directly",
+    "s = CAST ty_s( r )->('RC')->*+nope(2).": "\"nope\" not found",
+    "s = CAST ty_s( r )->('RC')->*+1(nope).": "\"nope\" not found",
+    "s = CAST ty_s( r )->*-ri->('RC')->*(nope).": "\"nope\" not found",
+    "s = lcl=>getr( )->('RC')->*+nope.": "\"nope\" not found",
   };
   for (const name of [...numbers, ...noNames]) {
     errors[`wa = CAST ty_s( r )->(${name}).`] = "cannot hold the name of a component";
@@ -301,6 +349,9 @@ describe("syntax, a dynamic component behind CAST or a method call", () => {
     "wa = lcl=>gets( )-(l->name).": ["l", "name"],
     "wa = lcl=>gets( )-(s)-(co).": ["s", "co"],
     "wa = lcl=>gets( )-(e).": ["e"],
+    "s = CAST ty_s( r )->(s)->*+n(i8).": ["r", "s", "n", "i8"],
+    "s = CAST ty_s( r )->*-ri->(s)->*+n(i8).": ["r", "s", "n", "i8"],
+    "s = lcl=>getr( )->(s)->*(n).": ["s", "n"],
   };
   for (const [statement, expected] of Object.entries(reads)) {
     it("read references: " + statement, () => {

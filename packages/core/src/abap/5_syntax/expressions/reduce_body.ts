@@ -6,11 +6,12 @@ import {booleanFunction} from "../_boolean_function";
 import {inferGenericDeclaration, inferGenericResult} from "../_generic_conv";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {InlineFieldDefinition} from "./inline_field_definition";
+import {VoidType} from "../../types/basic";
 import {UnknownType} from "../../types/basic/unknown_type";
 import {ReduceNext} from "./reduce_next";
 import {Let} from "./let";
 import {ScopeType} from "../_scope_type";
-import {SyntaxInput, syntaxIssue} from "../_syntax_input";
+import {CheckSyntaxKey, SyntaxInput, syntaxIssue} from "../_syntax_input";
 
 export class ReduceBody {
   /** @param generic passed to a parameter of the generic type targetType, which has rules of its own for # */
@@ -39,21 +40,26 @@ export class ReduceBody {
         scoped = true;
       }
 
-      // with "TYPE", the variable has the declared type and not the type of the REDUCE
-      let foundType: AbstractType | undefined = undefined;
-      const source = i.findDirectExpression(Expressions.Source);
-      if (source && generic === true && targetType !== undefined && first === undefined) {
-        inferred = inferGenericResult(source, targetType, input, target => {
-          foundType = Source.runSyntax(source, input, target);
-          return foundType;
-        });
-      } else if (source) {
-        foundType = Source.runSyntax(source, input, targetType);
+      if (first !== undefined) {
+        // only the first declaration determines the result, # of the others does not take the type of the REDUCE
+        InlineFieldDefinition.runSyntax(i, input, s => this.runHelper(s, input));
+        continue;
       }
 
-      const found = InlineFieldDefinition.runSyntax(i, input, foundType);
-      if (found && first === undefined) {
+      const found = InlineFieldDefinition.runSyntax(i, input, s => {
+        if (generic === false || targetType === undefined) {
+          return Source.runSyntax(s, input, targetType);
+        }
+        let type: AbstractType | undefined = undefined;
+        inferred = inferGenericResult(s, targetType, input, target => {
+          type = Source.runSyntax(s, input, target);
+          return type;
+        });
+        return type;
+      });
+      if (found) {
         first = found;
+        const source = i.findDirectExpression(Expressions.Source);
         if (generic === true && targetType !== undefined && (source === undefined || booleanFunction(source) !== undefined)) {
           // declared with TYPE, or with the type of xsdbool( ), c LENGTH 1
           inferred = inferGenericDeclaration(found, targetType, input);
@@ -92,6 +98,17 @@ export class ReduceBody {
     } else {
       return new UnknownType("todo, ReduceBody");
     }
+  }
+
+  // the value of a further variable, it must give the type on its own, "y = VALUE #( )" does not
+  private static runHelper(source: ExpressionNode, input: SyntaxInput): AbstractType | undefined {
+    const type = Source.runSyntax(source, input);
+    if (type === undefined && source.findDirectExpression(Expressions.TypeNameOrInfer)?.concatTokens() === "#") {
+      const message = `No type can be derived for "${source.getFirstToken().getStr().toUpperCase()} #"`;
+      input.issues.push(syntaxIssue(input, source.getFirstToken(), message));
+      return VoidType.get(CheckSyntaxKey);
+    }
+    return type;
   }
 
   // every variable and field symbol declared behind INIT must be assigned behind NEXT

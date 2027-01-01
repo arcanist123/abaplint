@@ -11,10 +11,12 @@ import {CheckSyntaxKey, SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {VoidType} from "../../types/basic";
 
 export class InlineFieldDefinition {
+  /** @param runSource checks the source and returns its type, if it is not checked like the source of an inline declaration */
   public static runSyntax(
     node: ExpressionNode | StatementNode,
     input: SyntaxInput,
-    targetType?: AbstractType): AbstractType | undefined {
+    runSource: (source: ExpressionNode) => AbstractType | undefined = source => Source.runSyntax(source, input),
+  ): AbstractType | undefined {
 
     let type: AbstractType | undefined = undefined;
 
@@ -27,14 +29,11 @@ export class InlineFieldDefinition {
     const source = node.findDirectExpression(Expressions.Source);
     if (source) {
       checkParenthesizedOperand(source, input);
-      type = Source.runSyntax(source, input);
+      type = runSource(source);
     }
     const typeName = node.findDirectExpression(Expressions.TypeName);
     if (typeName) {
       type = new BasicTypes(input).parseType(typeName);
-    }
-    if (targetType !== undefined) {
-      type = targetType;
     }
     if (type === undefined) {
       type = new UnknownType("InlineFieldDefinition, fallback");

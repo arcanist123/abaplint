@@ -2,6 +2,7 @@ import * as Expressions from "../../2_statements/expressions";
 import {ExpressionNode} from "../../nodes";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
+import {fitsStructureAtRuntime, hasRuntimeLength} from "../_substring_parameter";
 import {TypeUtils} from "../_type_utils";
 import {ComponentChain} from "./component_chain";
 import {Dynamic} from "./dynamic";
@@ -29,7 +30,10 @@ export class ComponentCompareSimple {
             && sourceType instanceof StructureType
             && this.hasSubstring(c);
           if (targetType && new TypeUtils(input.scope).isAssignable(sourceType, targetType) === false
-              && structureSubstring === false) {
+              && structureSubstring === false
+              // the types are not compared statically if the length is only known at runtime, "comp = txt+1(len)"
+              && hasRuntimeLength(c, input) === false
+              && fitsStructureAtRuntime(c, targetType, input) === false) {
             const message = "ComponentCompareSimple, incompatible types";
             input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
             return;

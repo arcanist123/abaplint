@@ -1,13 +1,22 @@
 import {seq, tok, altPrio, regex as reg, Expression, optPrio} from "../combi";
-import {Plus} from "../../1_lexer/tokens";
+import {Dash, Plus} from "../../1_lexer/tokens";
 import {SimpleFieldChain2} from ".";
 import {IStatementRunnable} from "../statement_runnable";
 
+/** negative: a number can have a minus in front, "+-4", only for the source of ASSIGN */
 export class FieldOffset extends Expression {
-  public getRunnable(): IStatementRunnable {
-    const offset = seq(tok(Plus),
-                       optPrio(altPrio(reg(/^\d+$/), SimpleFieldChain2)));
+  private readonly options: {negative?: boolean};
 
-    return offset;
+  public constructor(options: {negative?: boolean} = {}) {
+    super();
+    this.options = options;
+  }
+
+  public getRunnable(): IStatementRunnable {
+    const number = reg(/^\d+$/);
+    const offset = seq(tok(Plus),
+                       optPrio(altPrio(number, SimpleFieldChain2)));
+
+    return this.options.negative ? altPrio(seq(tok(Plus), tok(Dash), number), offset) : offset;
   }
 }

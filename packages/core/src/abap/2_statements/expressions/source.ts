@@ -13,7 +13,15 @@ import {dynAttr, dynComp} from "./_dynamic_access";
 
 // this class is used quite often, so its nice to have the differentiating tokens part of it
 
+/** negative: see FieldOffset, for the source itself, not for the operands nested in it */
 export class Source extends Expression {
+  private readonly options: {negative?: boolean};
+
+  public constructor(options: {negative?: boolean} = {}) {
+    super();
+    this.options = options;
+  }
+
   public getRunnable(): IStatementRunnable {
     const comp = seq(tok(Dash), ComponentChain);
     const attr = seq(Arrow, AttributeChain);
@@ -71,7 +79,7 @@ export class Source extends Expression {
                                              bitSet,
                                              castDeref,
                                              method,
-                                             seq(FieldChain, deref),
+                                             seq(new FieldChain(this.options), deref),
                                              paren),
                     optPrio(after));
 

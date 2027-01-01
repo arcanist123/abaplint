@@ -4,7 +4,15 @@ import {AssociationName, InstanceArrow, StaticArrow, Dash, DashW} from "../../1_
 import {IStatementRunnable} from "../statement_runnable";
 import {dynAttr, dynComp} from "./_dynamic_access";
 
+/** negative: see FieldOffset, for the offset and length at the end of the chain */
 export class FieldChain extends Expression {
+  private readonly options: {negative?: boolean};
+
+  public constructor(options: {negative?: boolean} = {}) {
+    super();
+    this.options = options;
+  }
+
   public getRunnable(): IStatementRunnable {
 
     const attr = seq(tok(InstanceArrow), AttributeName);
@@ -22,7 +30,9 @@ export class FieldChain extends Expression {
     const clas = seq(ClassName, tok(StaticArrow), AttributeName);
     const start = altPrio(clas, SourceField, SourceFieldSymbol);
 
-    const after = altPrio(tok(DashW), seq(optPrio(TableBody), optPrio(FieldOffset), optPrio(FieldLength)));
+    const offset = optPrio(new FieldOffset(this.options));
+    const length = optPrio(new FieldLength(this.options));
+    const after = altPrio(tok(DashW), seq(optPrio(TableBody), offset, length));
 
     const ret = seq(start, chain, after);
 

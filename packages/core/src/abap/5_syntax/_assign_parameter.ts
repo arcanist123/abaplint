@@ -25,9 +25,9 @@ export function assignParameterRange(statement: StatementNode, source: Expressio
   return isKnown ? undefined : {};
 }
 
-/** A substring outside of the field of a parameter is accepted by assignParameterRange, but it has a type and a length, which
- * must fit the typing of the field symbol or the type behind CASTING. "type" is the one of the substring, "likeType" the one
- * of the operand of CASTING LIKE */
+/** A substring outside of the field of a parameter is accepted by assignParameterRange, and one with a negative number by
+ * checkNegativeSubstring, but it has a type and a length, which must fit the typing of the field symbol or the type behind
+ * CASTING. "type" is the one of the substring, "likeType" the one of the operand of CASTING LIKE */
 export function checkAssignParameter(statement: StatementNode, source: ExpressionNode, type: AbstractType | undefined,
                                      likeType: AbstractType | undefined, input: SyntaxInput): void {
   const target = statement.findDirectExpression(Expressions.FSTarget);
@@ -48,7 +48,7 @@ export function checkAssignParameter(statement: StatementNode, source: Expressio
   } else if (hasWord(statement, "TYPE") || hasWord(statement, "DECIMALS")) {
     return;
   } else if (isComplete(symbolType)
-      && (FieldLength.value(lengthNode, input) === 0 || symbolType instanceof TableType || TypeUtils.isReference(symbolType))) {
+      && ((FieldLength.value(lengthNode, input) ?? 1) <= 0 || symbolType instanceof TableType || TypeUtils.isReference(symbolType))) {
     const message = `"${source.concatTokens()}" does not fit the typing of field symbol "${target.concatTokens()}"`;
     input.issues.push(syntaxIssue(input, target.getFirstToken(), message));
   } else {
@@ -85,7 +85,7 @@ function fitsCasting(field: AbstractType, lengthNode: ExpressionNode, casting: C
   } else if (casting.isGeneric() || TypeUtils.isDeep(casting)) {
     return false;
   }
-  const substring = length ? length * (field instanceof HexType ? 1 : 2) : Infinity;
+  const substring = length && length > 0 ? length * (field instanceof HexType ? 1 : 2) : Infinity;
   const available = Math.min(substring, bytesFromComponent(field, []) ?? Infinity);
   return (bytesFromComponent(casting, []) ?? 0) <= available;
 }

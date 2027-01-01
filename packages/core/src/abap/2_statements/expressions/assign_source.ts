@@ -25,7 +25,7 @@ export class AssignSource extends Expression {
     );
 
     const anyArrow = alt(tok(InstanceArrow), tok(StaticArrow));
-    const source = alt(seq(Source, opt(seq(arrowDynamic, Dynamic))),
+    const source = alt(seq(new Source({negative: true}), opt(seq(arrowDynamic, Dynamic))),
                        component,
                        tableField,
                        // standalone dynamic symbol (dyn_sym) blocked in KeyUser

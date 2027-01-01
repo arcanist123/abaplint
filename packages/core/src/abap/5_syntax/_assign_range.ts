@@ -7,6 +7,7 @@ import {ClassAttribute} from "../types/class_attribute";
 import {ClassConstant} from "../types/class_constant";
 import {IdentifierMeta} from "../types/_typed_identifier";
 import {findChainStart} from "./_dashed_variable";
+import {FieldChain} from "./expressions/field_chain";
 import {bytesFromComponent} from "./_fragment_view";
 import {SubstringRange, SyntaxInput} from "./_syntax_input";
 
@@ -34,11 +35,20 @@ export function assignRange(source: ExpressionNode, range: ExpressionNode, range
   const components = componentsBehind(source, sourceChain, range, rangeChain, input);
   if (components === undefined) {
     return undefined;
-  } else if (rangeChain.getChildren().some(isSubstring) || isBuiltIn(rangeChain, input)) {
+  } else if (isBuiltIn(rangeChain, input) || rangeChain.findDirectExpression(Expressions.FieldOffset) !== undefined) {
     return {};
   }
-  const type = rangeType instanceof TableType && rangeType.isWithHeader() ? rangeType.getRowType() : rangeType;
-  return {bytes: bytesFromComponent(type, components)};
+  const isPart = rangeChain.getChildren().some(isSubstring);
+  const field = isPart ? FieldChain.fieldOfSubstring(rangeChain) : rangeType;
+  const type = field instanceof TableType && field.isWithHeader() ? field.getRowType() : field;
+  if (type === undefined) {
+    return {};
+  }
+  const bytes = bytesFromComponent(type, components);
+  const total = bytesFromComponent(type, []);
+  const bytesBefore = bytes === undefined || total === undefined ? undefined : total - bytes;
+  // the end of "f(4)" is not known here, but its start is the one of "f"
+  return {bytes: isPart ? undefined : bytes, bytesBefore};
 }
 
 /** a field symbol or formal parameter, or a component of it, but not what a reference in it points to */

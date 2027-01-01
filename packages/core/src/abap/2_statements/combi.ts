@@ -970,12 +970,22 @@ class Alternative implements IStatementRunnable {
     // only allocate a new array when more than one alternative matches
     let single: Result[] | undefined = undefined;
     let result: Result[] | undefined = undefined;
+    // an alternative that matches nothing, "opt" or "star", can return the input array, which is added only once:
+    // wrapConsumed() changes a result in place, so the surrounding expressions would be doubled in the tree
+    let unchanged = false;
 
     for (const sequ of this.list) {
       const temp = sequ.run(r);
       if (temp.length === 0) {
         continue;
-      } else if (result !== undefined) {
+      } else if (temp === r) {
+        if (unchanged === true) {
+          continue;
+        }
+        unchanged = true;
+      }
+
+      if (result !== undefined) {
         if (temp.length === 1) {
           result.push(temp[0]);
         } else {

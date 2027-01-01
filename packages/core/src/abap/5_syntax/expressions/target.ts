@@ -21,6 +21,7 @@ import {inlineAsSubstring} from "../_inline_substring";
 import {ObjectOriented} from "../_object_oriented";
 import {ClassConstant} from "../../types/class_constant";
 import {CheckSyntaxKey, SyntaxInput, syntaxIssue, dataObjectBeforeStaticArrow} from "../_syntax_input";
+import {TypeUtils} from "../_type_utils";
 import {LanguageVersion, Release, releaseAtLeast} from "../../../version";
 
 /** which read-only targets are accepted,
@@ -223,6 +224,11 @@ export class Target {
     let substring = context;
     const parts = [node.findDirectExpression(Expressions.FieldOffset), node.findDirectExpression(Expressions.FieldLength)]
       .filter(p => p !== undefined);
+    if (parts.length > 0) {
+      // behind a table with a header line, without [], it is a substring of the header line
+      context = TypeUtils.withoutHeader(context);
+      substring = context;
+    }
     if (parts.length > 0 && (context instanceof XStringType || context instanceof StringType)) {
       const message = "xstring/string offset/length in writer position not possible";
       input.issues.push(syntaxIssue(input, node.getFirstToken(), message));

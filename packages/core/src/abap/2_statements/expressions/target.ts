@@ -6,7 +6,15 @@ import {AttributeName} from "./attribute_name";
 import {Dereference} from "./dereference";
 import {dynAttr, dynComp} from "./_dynamic_access";
 
+/** negative: see FieldOffset, for the offset and length at the end of the target */
 export class Target extends Expression {
+  private readonly options: {negative?: boolean};
+
+  public constructor(options: {negative?: boolean} = {}) {
+    super();
+    this.options = options;
+  }
+
   public getRunnable(): IStatementRunnable {
     const attr = seq(tok(InstanceArrow), AttributeName);
     const comp = seq(tok(Dash), ComponentName);
@@ -16,7 +24,7 @@ export class Target extends Expression {
     const clas = seq(ClassName, tok(StaticArrow), AttributeName);
     const start = altPrio(Cast, NewObject, clas, TargetField, TargetFieldSymbol);
 
-    const fields = seq(optPrio(FieldOffset), optPrio(FieldLength));
+    const fields = seq(optPrio(new FieldOffset(this.options)), optPrio(new FieldLength(this.options)));
 
     const optional = altPrio(TableBody, fields);
 

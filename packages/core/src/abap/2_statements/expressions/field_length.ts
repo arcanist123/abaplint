@@ -3,7 +3,8 @@ import {Dash, ParenLeft, ParenRightW, ParenRight, Plus} from "../../1_lexer/toke
 import {SimpleFieldChain2} from ".";
 import {IStatementRunnable} from "../statement_runnable";
 
-/** negative: a number can have a minus in front, "(-4)", only for the source of ASSIGN */
+/** negative: a number can have a minus in front, "(-4)", only for the source of ASSIGN,
+ * the target of WRITE TO and the name in SUBMIT */
 export class FieldLength extends Expression {
   private readonly options: {negative?: boolean};
 

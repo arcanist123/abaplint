@@ -13,7 +13,7 @@ export class Submit implements IStatement {
     const between = seq("BETWEEN", SimpleSource4, "AND", SimpleSource4);
     const selectionTable = seq("WITH SELECTION-TABLE", Source);
     const awith = seq("WITH", FieldSub, alt(compare, between), optPrio(sign));
-    const prog = altPrio(IncludeName, Dynamic);
+    const prog = altPrio(IncludeName, new Dynamic({negative: true}));
     const job = seq("VIA JOB", Source, "NUMBER", Source);
     const exporting = str("EXPORTING LIST TO MEMORY");
     const spool = seq("SPOOL PARAMETERS", Source);

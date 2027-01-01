@@ -23,13 +23,13 @@ export function offsetLengthType(context: AbstractType | undefined, node: Expres
   const index = chain.indexOf(node);
   if (node.get() instanceof Expressions.FieldOffset) {
     const offset = FieldOffset.runSyntax(node, input);
-    return keepsTypeOfFieldSymbol(context, whole, chain, index, input)
+    return isUnbounded(node, input) || keepsTypeOfFieldSymbol(context, whole, chain, index, input)
       ? context
       : rangeSubstring(context, whole, offset, undefined, node, chain, input)
         ?? substringType(context, offset, undefined, node, chain, input);
   }
   const length = FieldLength.runSyntax(node, input);
-  return length !== 0 && keepsTypeOfFieldSymbol(context, whole, chain, index, input)
+  return isUnbounded(node, input) || (length !== 0 && keepsTypeOfFieldSymbol(context, whole, chain, index, input))
     ? context
     : rangeSubstring(context, whole, undefined, length, node, chain, input)
       ?? substringType(context, undefined, length, node, chain, input);
@@ -70,11 +70,18 @@ function rangeSubstring(context: AbstractType | undefined, whole: AbstractType |
   return node === lengthNode && length !== undefined ? partType(context, length, length + 1) : context;
 }
 
-/** a number with a minus as the offset or length, which is only parsed for the source of ASSIGN */
+/** a number with a minus as the offset or length, which is only parsed for the source of ASSIGN, the target of WRITE TO and
+ * the name in SUBMIT */
 export function isNegativeNumber(node: INode): boolean {
   return node instanceof ExpressionNode
     && ((node.get() instanceof Expressions.FieldOffset && FieldOffset.isNegativeNumber(node))
       || (node.get() instanceof Expressions.FieldLength && FieldLength.isNegativeNumber(node)));
+}
+
+/** reports a negative number as the offset or length in a place where only a positive one is expected to be possible */
+export function reportNegativeNumber(negative: ExpressionNode, input: SyntaxInput): void {
+  const message = `The negative offset or length "${negative.concatTokens()}" is not possible here`;
+  input.issues.push(syntaxIssue(input, negative.getFirstToken(), message));
 }
 
 // Nothing is compared if the length is a name. The offset, the length and the sum of both each have to be inside, also the
@@ -101,7 +108,7 @@ function endsInside(offset: number, fieldLength: number, chain: readonly INode[]
 }
 
 // The type of a substring with a static offset or length, used for reading and writing positions.
-// A negative number, only parsed for the source of ASSIGN, makes the rest of the field behind the offset longer.
+// A negative number, which only gets here for the source of ASSIGN, makes the rest of the field behind the offset longer.
 // On a character or byte field of fixed length the substring must lie inside the field, else it is
 // a syntax error, unless the offset or length is a variable: then the bounds are left to the runtime.
 // Other types, a dynamic offset or length and "*" (undefined) are left alone.
@@ -191,14 +198,24 @@ export function substringType(
   return context;
 }
 
-// The source of ASSIGN and the target of WRITE TO can have a substring length of 0, and an offset or length outside
-// of the field behind a field symbol, for ASSIGN also behind a component of it, "<fs>-comp(5)".
+// The source of ASSIGN can have a substring length of 0, and an offset or length outside of the field behind a field symbol
+// or a component of it, "<fs>-comp(5)".
 // With RANGE behind ASSIGN, "range" has the limits to use instead of the ones of the field.
 // Returns the input to check such an operand with, an operand nested in it, eg. a method argument, is checked as usual
 export function allowLooseSubstring(input: SyntaxInput, operand: ExpressionNode, range?: SubstringRange): SyntaxInput {
-  const chain = operand.get() instanceof Expressions.Target ? operand
-    : operand.findDirectExpression(Expressions.FieldChain) || operand.findDirectExpression(Expressions.AttributeChain);
+  const chain = operand.findDirectExpression(Expressions.FieldChain) || operand.findDirectExpression(Expressions.AttributeChain);
   return {...input, looseSubstring: chain, substringRange: range};
+}
+
+// The target of WRITE TO and the name in SUBMIT (name) can have any offset and length, as far as known they are only compared
+// with the field at runtime. The operand keeps the type of the whole field. "chain" is the target or field chain with the
+// offset and length. Returns the input to check it with, an operand nested in it is checked as usual
+export function ignoreSubstringBounds(input: SyntaxInput, chain: ExpressionNode): SyntaxInput {
+  return {...input, unboundedSubstring: chain};
+}
+
+function isUnbounded(offsetOrLength: INode, input: SyntaxInput): boolean {
+  return input.unboundedSubstring?.getChildren().includes(offsetOrLength) === true;
 }
 
 function isLoose(offsetOrLength: INode, input: SyntaxInput): boolean {
@@ -305,7 +322,7 @@ function keepsTypeOfFieldSymbol(context: AbstractType | undefined, whole: Abstra
     && numericTypeName(context) === undefined
     // the length "*" is the rest of the field, so there has to be one, "<fs>+4(*)"
     && !(children[index].get() instanceof Expressions.FieldOffset && children.some(isFullLength))
-    && (between.length === 0 || (symbol.get() instanceof Expressions.SourceFieldSymbol && between.every(isComponentAccess)));
+    && between.every(isComponentAccess);
 }
 
 // "-comp", but not "->attr", "->*" or a table expression, the memory area behind these is not the one of the field symbol

@@ -11,7 +11,8 @@ import {ReferenceType} from "../_reference";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {FieldName} from "../expressions/field_name";
 import {BuiltInCall} from "../_builtin_call";
-import {UTCLongType} from "../../types/basic";
+import {AbstractType} from "../../types/basic/_abstract_type";
+import {CSequenceType, DataType, SimpleType, UTCLongType} from "../../types/basic";
 import {ignoreSubstringBounds, isFullLength, isNegativeNumber, reportNegativeNumber} from "../expressions/_substring";
 
 export class Write implements StatementSyntax {
@@ -70,16 +71,26 @@ export class Write implements StatementSyntax {
     if (target) {
       const negative = Write.findWrongNegative(target);
       const usualBounds = negative === undefined && Write.hasUsualBounds(target);
+      // "WRITE ... TO itab INDEX" needs an internal table
+      const isOrdinary = usualBounds === false && node.findDirectTokenByText("INDEX") === undefined;
       const targetType = Target.runSyntax(target, usualBounds ? input : ignoreSubstringBounds(input, target));
       if (negative) {
         reportNegativeNumber(negative, input);
-      } else if (new TypeUtils(input.scope).isCharLikeField(targetType) === false) {
+      } else if (new TypeUtils(input.scope).isCharLikeField(targetType) === false
+          && (isOrdinary === false || Write.isKnownAtRuntime(targetType) === false)) {
         const message = `"${target.concatTokens()}" must be a character-like field (data type C, N, D, or T, got "${
           targetType?.constructor.name}")`;
         input.issues.push(syntaxIssue(input, target.getFirstToken(), message));
       }
     }
 
+  }
+
+  // generic types that can have a character-like field behind them, in addition to those of isCharLikeField()
+  private static isKnownAtRuntime(type: AbstractType | undefined): boolean {
+    return type instanceof DataType
+      || type instanceof SimpleType
+      || type instanceof CSequenceType;
   }
 
   // a negative offset or length is only expected to be possible if the bounds are not checked. Behind a component that is found at

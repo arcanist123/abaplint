@@ -14,6 +14,34 @@ DATA: BEGIN OF num_first, i TYPE i, a TYPE c LENGTH 4, END OF num_first.
 DATA: ref TYPE REF TO ty_f, ref10 TYPE REF TO ty_c10, tab TYPE STANDARD TABLE OF ty_f WITH EMPTY KEY.
 DATA: head TYPE STANDARD TABLE OF ty_c10 WITH HEADER LINE, headg TYPE STANDARD TABLE OF ty_g WITH HEADER LINE.
 FIELD-SYMBOLS: <c> TYPE ty_c10, <f> TYPE ty_f, <g> TYPE ty_g, <any> TYPE any, <gc> TYPE c.
+DATA: rd TYPE REF TO data, rstr TYPE REF TO string, tabrd TYPE STANDARD TABLE OF REF TO data WITH EMPTY KEY.
+DATA: BEGIN OF withref, r TYPE REF TO data, END OF withref.
+FIELD-SYMBOLS: <data> TYPE data, <simple> TYPE simple, <clike> TYPE clike, <cseq> TYPE csequence, <n> TYPE n, <untyped>.
+FIELD-SYMBOLS: <x> TYPE x, <p> TYPE p, <dec> TYPE decfloat, <num> TYPE numeric, <xseq> TYPE xsequence, <str> TYPE string.
+FIELD-SYMBOLS: <anytab> TYPE ANY TABLE, <std> TYPE STANDARD TABLE, <ro> TYPE REF TO object, <rd> TYPE REF TO data.
+CLASS lcl_generic DEFINITION.
+  PUBLIC SECTION.
+    CLASS-DATA r TYPE REF TO data.
+    METHODS m IMPORTING VALUE(val) TYPE data EXPORTING e1 TYPE data e2 TYPE csequence
+      CHANGING c1 TYPE data c2 TYPE simple c3 TYPE csequence c4 TYPE REF TO data.
+ENDCLASS.
+CLASS lcl_generic IMPLEMENTATION.
+  METHOD m.
+    WRITE 'A' TO val.
+    WRITE 'A' TO e1+1(1).
+    WRITE 'A' TO e2.
+    WRITE 'A' TO c1.
+    WRITE 'A' TO c1+1(1).
+    WRITE 'A' TO c2(1).
+    WRITE 'A' TO c3+1.
+    WRITE 'A' TO c4->*.
+  ENDMETHOD.
+ENDCLASS.
+FORM generic USING u1 TYPE data CHANGING c1 TYPE simple c2 TYPE csequence.
+  WRITE 'A' TO u1.
+  WRITE 'A' TO c1+1(1).
+  WRITE 'A' TO c2(1).
+ENDFORM.
 CLASS lcl DEFINITION.
   PUBLIC SECTION.
     CLASS-DATA sc TYPE ty_c10.
@@ -94,6 +122,36 @@ describe("check_syntax, offset and length of the target of WRITE TO", () => {
     "c10+-4(*)", "<c>+-4(*)", "tab[ 1 ]-a+-1(1)", "tab[ 1 ]-a(-1)", "CAST ty_f( ref )->a+-1(1)", "NEW lcl( )->oc+-1(1)",
     "ref->('A')+-1(1)", "ref->('A')(-1)", "f-('A')+-1(1)", "ref->('G')-c+-1(1)",
   ].map(target => `WRITE 'A' TO ${target}.`), NEGATIVE);
+
+  const generic = ["<any>", "<data>", "<simple>", "<clike>", "<cseq>", "<gc>", "<n>", "<untyped>",
+    "rd->*", "<rd>->*", "withref-r->*", "lcl_generic=>r->*"];
+  for (const suffix of ["", "+1(1)", "(1)", "+1", "+off(len)", "+-1(1)"]) {
+    check(`a generic type that can be character-like, "${suffix}"`, generic.map(target => `WRITE 'A' TO ${target}${suffix}.`));
+  }
+
+  for (const suffix of ["", "+1(1)"]) {
+    check(`error, a generic type that cannot be character-like, "${suffix}"`, [
+      "<x>", "<p>", "<dec>", "<num>", "<xseq>", "<anytab>", "<std>", "<ro>", "<rd>", "rd", "i", "f",
+    ].map(target => `WRITE 'A' TO ${target}${suffix}.`), NOT_CHARACTER_LIKE);
+  }
+
+  check("error, a string behind a field symbol or a reference", ["WRITE 'A' TO <str>.", "WRITE 'A' TO rstr->*."], NOT_CHARACTER_LIKE);
+
+  check("a generic type, inline field symbols and additions", [
+    "ASSIGN rd->* TO FIELD-SYMBOL(<l1>). WRITE 'A' TO <l1>.",
+    "LOOP AT <anytab> ASSIGNING FIELD-SYMBOL(<l2>). WRITE 'A' TO <l2>+1(1). ENDLOOP.",
+    "WRITE i TO <data> LEFT-JUSTIFIED.",
+    "WRITE p TO <simple> CURRENCY 'EUR'.",
+    "WRITE c10 TO <cseq>+1(5) USING EDIT MASK '__:__'.",
+    "WRITE: 'A' TO c10, 'B' TO rd->*.",
+  ]);
+
+  check("error, a generic type with the length *, behind an expression or with INDEX", [
+    "WRITE 'A' TO <data>(*).",
+    "WRITE 'A' TO tabrd[ 1 ]->*.",
+    "WRITE 'A' TO CAST data( rd )->*.",
+    "WRITE 'A' TO <data> INDEX 1.",
+  ], NOT_CHARACTER_LIKE);
 
   check("with additions", [
     `WRITE 'A' TO c10+12(1) LEFT-JUSTIFIED.`,

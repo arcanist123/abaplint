@@ -82,7 +82,7 @@ function run(statement: string): string[] {
   return runMulti(files(statement)).map(i => i.getMessage());
 }
 
-describe("syntax, UPDATE SET with SQL functions, dynamic parts and a minus", () => {
+describe("syntax, UPDATE SET with SQL functions, dynamic parts, a minus and a plus", () => {
 
   const ok = [
     "UPDATE ztab SET n = abs( n ).",
@@ -126,6 +126,13 @@ describe("syntax, UPDATE SET with SQL functions, dynamic parts and a minus", () 
     "UPDATE ztab SET: n = n -i, m = m -i WHERE c = 'a'.",
     "UPDATE ztab SET n = n -i (dyn).",
     "UPDATE (dyn) SET nope = nope -i.",
+    "UPDATE ztab SET n = n +'5'.",
+    "UPDATE ztab SET n = n +`5`.",
+    "UPDATE ztab SET n = ztab~n +'5'.",
+    "UPDATE ztab SET n = n +'5' m = m +'1' WHERE c = 'a'.",
+    "UPDATE ztab SET: n = n +'5', m = m +'1' WHERE c = 'a'.",
+    "UPDATE ztab SET n = n +'5', (dyn).",
+    "UPDATE (dyn) SET nope = nope +'5'.",
   ];
   for (const abap of ok) {
     it("ok, " + abap, () => {
@@ -162,6 +169,8 @@ describe("syntax, UPDATE SET with SQL functions, dynamic parts and a minus", () 
     ["UPDATE ztab SET n = n -nope m = 1.", "nope"],
     ["UPDATE ztab SET n = nope -i.", "nope"],
     ["UPDATE ztab SET nope = nope -i.", "nope"],
+    ["UPDATE ztab SET n = nope +'5'.", "nope"],
+    ["UPDATE ztab SET n = n +'5' nope = 1.", "nope"],
   ];
   for (const [abap, expected] of error) {
     it("error, " + abap, () => {

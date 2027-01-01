@@ -71,11 +71,37 @@ export function hasRuntimeLength(node: ExpressionNode, input: SyntaxInput, optio
   if (substring === undefined || substring.length !== undefined || isGenericLength(substring.field)) {
     return false;
   }
+  return hasVariableExtent(chain, input);
+}
+
+/** true if a variable decides on the length of the substring. The node is the parent of the offset and the length */
+function hasVariableExtent(node: ExpressionNode, input: SyntaxInput): boolean {
   // without a length, or with "*", the length depends on the offset
-  const length = chain.findDirectExpression(Expressions.FieldLength);
-  const decisive = length === undefined || FieldLength.isFull(length) ? chain.findDirectExpression(Expressions.FieldOffset) : length;
+  const length = node.findDirectExpression(Expressions.FieldLength);
+  const decisive = length === undefined || FieldLength.isFull(length) ? node.findDirectExpression(Expressions.FieldOffset) : length;
   const field = decisive?.findDirectExpression(Expressions.SimpleFieldChain2);
   return field !== undefined && isConstantOperand(field, input) === false;
+}
+
+/** true if the source is a substring behind a component or an attribute of a method result, "get( )-comp(len)" or "get( )->attr+off",
+ * whose length is only known at runtime: "=" and MOVE do not compare the types statically. False for a part of a string, and for a
+ * chain that starts with NEW or CAST. Other positions, like the argument of CONV, "?=" and MOVE EXACT, do compare them, so this is
+ * not part of hasRuntimeLength. The sourceType is the type of the source, call it after the syntax of the source has run */
+export function isMethodResultOfRuntimeLength(source: ExpressionNode, sourceType: AbstractType | undefined, input: SyntaxInput): boolean {
+  const operand = withoutParentheses(source);
+  const call = operand.getFirstChild();
+  // nothing follows the chain, "get( )-comp(len) && txt" is an expression
+  const last = operand.getLastChild();
+  // behind "->*" the offset and the length belong to the source itself, "get( )->*(len)"
+  const parent = last?.get() instanceof Expressions.FieldOffset || last?.get() instanceof Expressions.FieldLength ? operand : last;
+  return call instanceof ExpressionNode
+    && call.get() instanceof Expressions.MethodCallChain
+    && call.findDirectExpression(Expressions.NewObject) === undefined
+    && call.findDirectExpression(Expressions.Cast) === undefined
+    && parent instanceof ExpressionNode
+    && (parent === operand || parent.get() instanceof Expressions.ComponentChain || parent.get() instanceof Expressions.AttributeChain)
+    && lengthOf(sourceType) !== undefined
+    && hasVariableExtent(parent, input);
 }
 
 /** true for a flat structure that starts with a character-like component, and a substring of type c whose length is only known at

@@ -83,7 +83,7 @@ ${statement}`;
     // whatever the target is
     ...["mix", "int", "deep", "ints", "rows", "int_ref", "data_ref", "obj_ref", "stamp", "enum", "str", "xstr", "len", "<int>",
       "int_ref->*", "rows[ 1 ]", "outer-int", "txt+1(len)"]
-      .flatMap(t => [`${t} = lcl=>get( )-txt(len).`, `MOVE lcl=>get( )-txt+1(len) TO ${t}.`]),
+      .flatMap(t => [`${t} = lcl=>get( )-txt(len).`, ...t === "rows[ 1 ]" ? [] : [`MOVE lcl=>get( )-txt+1(len) TO ${t}.`]]),
     // whatever the substring is
     ...["get( )-txt+off", "get( )-txt+off(*)", "get( )-txt+off(len)", "get( )-txt+1(obj->variable)", "get( )-txt(sy-index)",
       "get( )-num(len)", "get( )-dat(len)", "get( )-tim+off", "get( )-hex(len)", "get( )-mix(len)", "get( )-mix-a(len)",
@@ -132,6 +132,8 @@ ${statement}`;
     // other assignments
     "int ?= lcl=>get( )-txt(len).",
     "MOVE EXACT lcl=>get( )-txt(len) TO int.",
+    "MOVE ( lcl=>get( )-txt(len) ) TO int.",
+    "MOVE lcl=>get( )-txt(len) TO rows[ 1 ].",
     // the second assignment of a chain
     "int = mix = lcl=>get( )-txt(len).",
     "int = str = lcl=>get( )-txt(len).",

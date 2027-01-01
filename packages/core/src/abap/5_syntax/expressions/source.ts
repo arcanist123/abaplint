@@ -303,6 +303,14 @@ export class Source {
           const argument = node.findDirectExpression(Expressions.Source);
           checkParenthesizedOperand(argument, input);
           const checkExact = prepareExact(node, argument, input);
+          if (argument !== undefined && ["COND", "SWITCH"].includes(argument.getFirstToken().getStr().toUpperCase())
+              && this.reportCalculatedFirstResult(argument, undefined, input)) {
+            // # takes the type of the target, but only if its first result gives a type
+            if (scoped === true) {
+              input.scope.pop(node.getLastToken().getEnd());
+            }
+            return VoidType.get(CheckSyntaxKey);
+          }
           // "EXACT #( EXACT #( foo ) )", the operand of EXACT gives the inner # no type
           const argumentType = Source.runSyntax(argument, input, setExactOperand(argument) ? undefined : foundType);
           const nested = isExactOperand(node);

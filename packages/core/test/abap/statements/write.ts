@@ -1,5 +1,5 @@
 import {expect} from "chai";
-import {getStatements, statementType, statementVersionFail} from "../_utils";
+import {getStatements, statementExpectFail, statementType, statementVersionFail} from "../_utils";
 import * as Statements from "../../../src/abap/2_statements/statements";
 import {Release, LanguageVersion} from "../../../src";
 
@@ -97,6 +97,43 @@ const tests = [
 ];
 
 statementType(tests, "WRITE", Statements.Write);
+
+// a negative number as the offset or length, only possible for the target
+const negative = [
+  "WRITE 'A' TO c10+-1(1).",
+  "WRITE 'A' TO c10(-1).",
+  "WRITE 'A' TO c10+-1.",
+  "WRITE 'A' TO c10+-4(-1).",
+  "WRITE 'A' TO c10+off(-1) LEFT-JUSTIFIED.",
+  "WRITE 'A' LEFT-JUSTIFIED TO struct-comp+-1(len).",
+  "WRITE (name) TO <fs>+-1(1).",
+  "WRITE 'A' TO ref->*+-1(1).",
+];
+statementType(negative, "WRITE TO, negative offset or length", Statements.Write);
+
+const negativeFail = [
+  "WRITE c10+-1(1).",
+  "WRITE c10+-1(1) TO c10.",
+  "WRITE (c10+-1(1)) TO c10.",
+  "WRITE (c10+-1) TO c10.",
+  "WRITE 'A' TO c10 CURRENCY c10+-1(1).",
+  "WRITE AT (-1) c10.",
+  "WRITE 'A' TO tab[ a = c10+-1(1) ]-a.",
+  "WRITE 'A' TO struct-(c10+-1(1)).",
+  "WRITE 'A' TO c10+-off(1).",
+  "WRITE 'A' TO c10(-off).",
+  "WRITE 'A' TO c10+--1(1).",
+  "WRITE 'A' TO c10+ -1(1).",
+  "WRITE 'A' TO c10(- 1).",
+  "WRITE 'A' TO DATA(new)+-1(1).",
+  "c10+-1(1) = 'A'.",
+  "c10(-1) = 'A'.",
+  "MOVE 'A' TO c10+-1(1).",
+  "CLEAR c10+-1(1).",
+  "CONCATENATE 'A' 'B' INTO c10+-1(1).",
+  "READ TABLE tab INTO c10(-1) INDEX 1.",
+];
+statementExpectFail(negativeFail, "WRITE, negative offset or length");
 
 const versionsFail = [
   {abap: `WRITE 'foobar'.`, rel: Release.Newest, langVer: LanguageVersion.Cloud},

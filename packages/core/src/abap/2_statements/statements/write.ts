@@ -24,7 +24,7 @@ export class Write implements IStatement {
 
     const as = seq("AS", altPrio("LINE", "ICON", "CHECKBOX", "SYMBOL"));
 
-    const to = seq("TO", Target);
+    const to = seq("TO", new Target({negative: true}));
     const options = per(mask,
                         to,
                         seq("EXPONENT", Source),

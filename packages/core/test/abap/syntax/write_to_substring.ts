@@ -67,6 +67,7 @@ function check(title: string, statements: readonly string[], expected?: RegExp) 
 }
 
 const BOUNDS = /^(Offset \d+|Length \d+) (is outside|exceeds)/;
+const NEGATIVE = /^The negative offset or length ".*" is not possible here$/;
 const NOT_CHARACTER_LIKE = /must be a character-like field/;
 
 describe("check_syntax, offset and length of the target of WRITE TO", () => {
@@ -82,6 +83,18 @@ describe("check_syntax, offset and length of the target of WRITE TO", () => {
     "<c>+12(1)", "<f>-a(5)", "<g>(9)", "<any>+12(1)", "<gc>+12(1)", "head+12(1)", "headg+8(1)", "void+12(1)",
   ].map(target => `WRITE 'A' TO ${target}.`));
 
+  check("a negative number", [
+    "c10+-1(1)", "c10(-1)", "c10+-1", "c10+-4(-1)", "c10+1(-1)", "c10+-0(1)", "c10(-0)", "c10+-1(0)", "c10+-1(off)", "c10+off(-1)",
+    "c10+-999(999)", "c10+-1()", "f-a+-1(1)", "g+-1(1)", "g(-1)", "g+-1", "d+-1(1)", "n6(-1)", "sy-datum+-1(1)",
+    "ref->a+-1(1)", "ref10->*+-1(1)", "ref10->*(-1)", "lcl=>sc+-1(1)", "oref->oc(-1)",
+    "<c>+-1(1)", "<f>-a(-1)", "<any>+-1(1)", "<gc>+-1", "head+-1(1)", "void+-1(1)", "ref->('RC')->*+-1(1)", "f-('RC')->*(-1)",
+  ].map(target => `WRITE 'A' TO ${target}.`));
+
+  check("error, a negative number with the length *, behind an expression or a dynamic component", [
+    "c10+-4(*)", "<c>+-4(*)", "tab[ 1 ]-a+-1(1)", "tab[ 1 ]-a(-1)", "CAST ty_f( ref )->a+-1(1)", "NEW lcl( )->oc+-1(1)",
+    "ref->('A')+-1(1)", "ref->('A')(-1)", "f-('A')+-1(1)", "ref->('G')-c+-1(1)",
+  ].map(target => `WRITE 'A' TO ${target}.`), NEGATIVE);
+
   check("with additions", [
     `WRITE 'A' TO c10+12(1) LEFT-JUSTIFIED.`,
     `WRITE p TO c10+12(1) CURRENCY 'EUR'.`,
@@ -94,12 +107,13 @@ describe("check_syntax, offset and length of the target of WRITE TO", () => {
   check("error, the whole field is not character-like", [
     "i(4)", "i+0", "i+1(1)", "x4+1(1)", "u(8)", "sy-index(4)", "nested-i(4)",
     "f", "f(2)", "f(4)", "f(5)", "f+1(2)", "f+4(1)", "f+40(1)", "f+1", "f+off(1)", "f(len)", "f(0)",
+    "f+-1(1)", "f(-1)", "i+-1(1)", "x4+-1(1)", "u(-1)",
     "nested(2)", "num_first(2)", "num_first+4(1)", "ref->*(4)", "<f>(2)", "<f>+1(1)",
   ].map(target => `WRITE 'A' TO ${target}.`), NOT_CHARACTER_LIKE);
 
-  check("error, a string", [`WRITE 'A' TO str+1(1).`], /offset\/length in writer position not possible/);
+  check("error, a string", [`WRITE 'A' TO str+1(1).`, `WRITE 'A' TO str+-1(1).`], /offset\/length in writer position not possible/);
 
-  check("error, a constant", [`WRITE 'A' TO const+12(1).`], /cannot be modified/);
+  check("error, a constant", [`WRITE 'A' TO const+12(1).`, `WRITE 'A' TO const+-1(1).`], /cannot be modified/);
 
   check("error, an unknown offset or length", [
     `WRITE 'A' TO c10+nope(1).`,
@@ -140,6 +154,18 @@ describe("check_syntax, offset and length of the name in SUBMIT", () => {
     "ref->a+4(1)", "ref->*(5)", "ref10->*+12(1)", "lcl=>sc+12(1)", "oref->oc(11)", "tab[ 1 ]-a(5)",
     "<c>+12(1)", "<f>-a(5)", "<f>(5)", "<g>(9)", "<any>+12(1)", "head+12(1)", "void+12(1)",
   ].map(name => `SUBMIT (${name}) AND RETURN.`));
+
+  check("a negative number with a length", [
+    "c10+-1(1)", "c10(-1)", "c10+-1(-1)", "c10+1(-1)", "c10+-1(0)", "c10+-1(*)", "c10+-1(off)", "c10+off(-1)", "const+-1(1)",
+    "f-a+-1(1)", "f+-1(1)", "f(-1)", "g+-1(1)", "i+-1(1)", "str(-1)", "ref->a+-1(1)", "ref10->*(-1)", "lcl=>sc+-1(1)", "oref->oc(-1)",
+    "tab[ 1 ]-a+-1(1)", "tab[ 1 ]-a(-1)", "<c>+-1(1)", "<any>(-1)", "head+-1(1)", "void+-1(1)",
+    "c10+-0", "ref->(c10)+-1(1)", "f-(c10)(-1)", "f-(c10)+-1",
+  ].map(name => `SUBMIT (${name}) AND RETURN.`));
+
+  check("error, a negative offset without a length, or behind a literal", [
+    "c10+-1", "const+-1", "d+-1", "g+-1", "f+-1", "i+-1", "f-a+-1", "ref->a+-1", "ref10->*+-1", "lcl=>sc+-1", "tab[ 1 ]-a+-1",
+    "<c>+-1", "<gc>+-1", "<any>+-1", "<f>-a+-1", "head+-1", "ref->('A')+-1(1)", "f-('A')(-1)",
+  ].map(name => `SUBMIT (${name}).`), NEGATIVE);
 
   check("an offset without a length, inside of the field", [
     "c10", "c10+0", "c10+1", "c10+off", "g+1", "<gc>+12", "<any>+12",

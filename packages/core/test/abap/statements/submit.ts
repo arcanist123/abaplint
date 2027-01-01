@@ -118,6 +118,29 @@ AND RETURN.`,
 
 statementType(tests, "SUBMIT", Statements.Submit);
 
+// a negative number as the offset or length, only possible for the name
+const negative = [
+  "SUBMIT (c10+-1(1)).",
+  "SUBMIT (c10(-1)) AND RETURN.",
+  "SUBMIT (struct-comp+off(-1)) VIA SELECTION-SCREEN WITH p = c10.",
+];
+statementType(negative, "SUBMIT, negative offset or length", Statements.Submit);
+
+const negativeFail = [
+  "SUBMIT (c10) WITH p = c10+-1(1).",
+  "SUBMIT zfoo USING SELECTION-SET c10(-1).",
+  "SUBMIT zfoo LINE-SIZE c10+-1(1).",
+  "SUBMIT (tab[ a = c10+-1(1) ]-a(1)).",
+  "PERFORM (c10+-1(1)) IN PROGRAM zfoo.",
+  "PERFORM foo IN PROGRAM (c10+-1).",
+  "CREATE DATA ref TYPE (c10+-1(1)).",
+  "ASSIGN (c10+-1) TO <any>.",
+  "CALL METHOD oref->(c10+-1).",
+  "SORT tab BY (c10+-1(1)).",
+  "CALL FUNCTION c10+-1(1).",
+];
+statementExpectFail(negativeFail, "SUBMIT and other names, negative offset or length");
+
 const versionsFail = [
   {abap: `SUBMIT zdemo.`, rel: Release.Newest, langVer: LanguageVersion.Cloud},
 ];

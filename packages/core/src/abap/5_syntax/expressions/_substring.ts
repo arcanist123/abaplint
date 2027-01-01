@@ -70,11 +70,18 @@ function rangeSubstring(context: AbstractType | undefined, whole: AbstractType |
   return node === lengthNode && length !== undefined ? partType(context, length, length + 1) : context;
 }
 
-/** a number with a minus as the offset or length, which is only parsed for the source of ASSIGN */
+/** a number with a minus as the offset or length, which is only parsed for the source of ASSIGN, the target of WRITE TO and
+ * the name in SUBMIT */
 export function isNegativeNumber(node: INode): boolean {
   return node instanceof ExpressionNode
     && ((node.get() instanceof Expressions.FieldOffset && FieldOffset.isNegativeNumber(node))
       || (node.get() instanceof Expressions.FieldLength && FieldLength.isNegativeNumber(node)));
+}
+
+/** reports a negative number as the offset or length in a place where only a positive one is expected to be possible */
+export function reportNegativeNumber(negative: ExpressionNode, input: SyntaxInput): void {
+  const message = `The negative offset or length "${negative.concatTokens()}" is not possible here`;
+  input.issues.push(syntaxIssue(input, negative.getFirstToken(), message));
 }
 
 // Nothing is compared if the length is a name. The offset, the length and the sum of both each have to be inside, also the
@@ -101,7 +108,7 @@ function endsInside(offset: number, fieldLength: number, chain: readonly INode[]
 }
 
 // The type of a substring with a static offset or length, used for reading and writing positions.
-// A negative number, only parsed for the source of ASSIGN, makes the rest of the field behind the offset longer.
+// A negative number, which only gets here for the source of ASSIGN, makes the rest of the field behind the offset longer.
 // On a character or byte field of fixed length the substring must lie inside the field, else it is
 // a syntax error, unless the offset or length is a variable: then the bounds are left to the runtime.
 // Other types, a dynamic offset or length and "*" (undefined) are left alone.

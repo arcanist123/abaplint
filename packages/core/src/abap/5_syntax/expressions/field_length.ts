@@ -28,7 +28,7 @@ export class FieldLength {
     return parseInt(node.concatTokens().substring(1), 10);
   }
 
-  /** a number with a minus, which is only parsed for the source of ASSIGN */
+  /** a number with a minus, which is only parsed in a few places, see the expression */
   public static isNegativeNumber(node: ExpressionNode): boolean {
     return node.concatTokens().startsWith("(-");
   }

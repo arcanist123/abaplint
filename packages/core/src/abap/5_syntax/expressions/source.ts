@@ -326,19 +326,24 @@ export class Source {
           // "EXACT #( EXACT #( foo ) )", the operand of EXACT gives the inner # no type
           const argumentType = Source.runSyntax(argument, input, setExactOperand(argument) ? undefined : foundType);
           const nested = isExactOperand(node);
+          const withoutTarget = nested || foundType === undefined;
           // also as the first operand of a calculation, "EXACT #( foo ) + 1"
-          const operandType = argument !== undefined && argumentType !== undefined
-            && (nested || this.isInferredFromParameter(node, foundType, []))
+          let operandType = argument !== undefined && argumentType !== undefined
+            && (withoutTarget || this.isInferredFromParameter(node, foundType, []))
             ? inferGenericExact(argument, argumentType, input) : undefined;
+          if (foundType === undefined && nested === false && operandType?.isGeneric() === true) {
+            // a field of variable length, "EXACT #( foo(len) )", stays the field
+            operandType = argumentType;
+          }
           if (scoped === true) {
             input.scope.pop(node.getLastToken().getEnd());
           }
           if (checkExact(argumentType, foundType)) {
             return VoidType.get(CheckSyntaxKey);
           }
-          // without a target type, "EXACT #( foo )" takes the type of its argument
           recordResultType(node, argumentType, argument);
-          const exactType = foundType ?? (nested ? operandType : undefined) ?? argumentType;
+          // without a target type, "EXACT #( foo )" takes the type of its argument, and "EXACT #( foo + 1 )" is decfloat34
+          const exactType = foundType ?? operandType ?? argumentType;
           this.addIfInferred(node, input, operandType ?? exactType);
           constructed = {type: exactType};
           break;

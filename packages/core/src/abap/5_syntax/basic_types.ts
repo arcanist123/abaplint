@@ -227,7 +227,7 @@ export class BasicTypes {
         } else if (child instanceof ExpressionNode
             && (child.get() instanceof Expressions.FieldOffset || child.get() instanceof Expressions.FieldLength)) {
           // a substring, eg. "SELECT-OPTIONS s FOR wa-field+3(5)", the same checks as for an operand
-          type = offsetLengthType(type, child, chain.getChildren(), this.input);
+          type = offsetLengthType(TypeUtils.withoutHeader(type), child, chain.getChildren(), this.input);
         } else { // field name
           if (type instanceof Types.TableType) {
             type = type.getRowType();

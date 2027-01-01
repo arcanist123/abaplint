@@ -17,6 +17,7 @@ import {SourceFieldSymbol} from "./source_field_symbol";
 import {SourceField} from "./source_field";
 import {offsetLengthType} from "./_substring";
 import {CheckSyntaxKey, SyntaxInput, syntaxIssue, dataObjectBeforeStaticArrow} from "../_syntax_input";
+import {TypeUtils} from "../_type_utils";
 import {LanguageVersion, Release, releaseAtLeast} from "../../../version";
 
 export class FieldChain {
@@ -159,6 +160,8 @@ export class FieldChain {
         }
       } else if ((current.get() instanceof Expressions.FieldOffset || current.get() instanceof Expressions.FieldLength)
           && current instanceof ExpressionNode) {
+        // behind a table with a header line, without [], it is a substring of the header line
+        context = TypeUtils.withoutHeader(context);
         whole = whole ?? context;
         context = offsetLengthType(context, current, children, input);
       } else if (current instanceof ExpressionNode

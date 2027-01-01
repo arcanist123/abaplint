@@ -27,7 +27,7 @@ import {checkConcatenationParentheses, checkParenthesizedOperand, constructors} 
 import {checkBitArithmetic} from "../_bit_arithmetic";
 import {checkFirstCalculationOperand, checkNextCalculationOperand} from "../_character_function_operand";
 import {prepareExact, recordOperandType} from "../_exact";
-import {inferGenericConv, isGenericParameter} from "../_generic_conv";
+import {inferGenericConv, inferGenericExact, isGenericParameter} from "../_generic_conv";
 import {AttributeChain} from "./attribute_chain";
 import {Dereference} from "./dereference";
 import {Cast} from "./cast";
@@ -304,6 +304,9 @@ export class Source {
           checkParenthesizedOperand(argument, input);
           const checkExact = prepareExact(node, argument, input);
           const argumentType = Source.runSyntax(argument, input, foundType);
+          // also as the first operand of a calculation, "EXACT #( foo ) + 1"
+          const operandType = argument !== undefined && argumentType !== undefined && this.isInferredFromParameter(node, foundType, [])
+            ? inferGenericExact(argument, argumentType, input) : undefined;
           if (scoped === true) {
             input.scope.pop(node.getLastToken().getEnd());
           }
@@ -312,7 +315,7 @@ export class Source {
           }
           // without a target type, "EXACT #( foo )" takes the type of its argument
           const exactType = foundType ? foundType : argumentType;
-          this.addIfInferred(node, input, exactType);
+          this.addIfInferred(node, input, operandType ?? exactType);
           constructed = {type: exactType};
           break;
         }

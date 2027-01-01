@@ -9,7 +9,7 @@ import {EnumType} from "../types/basic/enum_type";
 import {calculationOf} from "./_bit_arithmetic";
 import {booleanFunction} from "./_boolean_function";
 import {BuiltInCall} from "./_builtin_call";
-import {staticTypeOfOperand} from "./_exact";
+import {losslessCalculation, staticTypeOfOperand} from "./_exact";
 import {constructors} from "./_parenthesized_operand";
 import {SyntaxInput} from "./_syntax_input";
 import {TypeUtils} from "./_type_utils";
@@ -273,4 +273,18 @@ export function inferGenericDeclaration(declared: AbstractType, generic: Abstrac
     return declared;
   }
   return typeOfGeneric(generic, input) ?? declared;
+}
+
+/** The type # stands for in "EXACT #( ... )" passed to a parameter of a generic type, as described in the ABAP keyword
+ * documentation, "EXACT, Lossless Operator": decfloat34 for a lossless calculation, otherwise the type of the operand. The
+ * generic type of the parameter does not matter. An operand of a generic type gives this generic type
+ * @param type the type of the operand */
+export function inferGenericExact(operand: ExpressionNode, type: AbstractType, input: SyntaxInput): AbstractType {
+  if (type instanceof VoidType || type instanceof UnknownType) {
+    return type;
+  } else if (losslessCalculation(operand, input) !== undefined) {
+    return input.scope.getDDIC().lookupBuiltinType("DECFLOAT34", undefined, undefined, "DECFLOAT34") ?? type;
+  }
+  return knownOperandType(operand, type, input)
+    ?? staticTypeOfOperand(operand, TypeUtils.withoutHeader(type) ?? type, input);
 }

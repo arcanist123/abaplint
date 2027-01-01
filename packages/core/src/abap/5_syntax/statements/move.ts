@@ -15,7 +15,7 @@ import {declaredType} from "../_calculation_result";
 import {checkBitCalculationAssignment} from "../_bit_arithmetic";
 import {prepareExactStatement, setTargetOfExact} from "../_exact";
 import {inlineAsSubstring} from "../_inline_substring";
-import {isAssignedAtRuntime} from "../_substring_parameter";
+import {isAssignedAtRuntime, isMethodResultOfRuntimeLength} from "../_substring_parameter";
 
 export class Move implements StatementSyntax {
   public runSyntax(node: StatementNode, input: SyntaxInput): void {
@@ -110,7 +110,9 @@ export class Move implements StatementSyntax {
       comparedAtRuntime = inline === undefined && source !== undefined && lastTarget !== undefined
         && Move.isCalculationAssignment(node) === false
         && node.findDirectTokenByText("&&=") === undefined
-        && isAssignedAtRuntime(source, sourceType, lastTarget, input);
+        && (isAssignedAtRuntime(source, sourceType, lastTarget, input)
+          || (node.findDirectTokenByText("?=") === undefined && node.findDirectTokenByText("EXACT") === undefined
+            && isMethodResultOfRuntimeLength(source, sourceType, input)));
       if (comparedAtRuntime === false) {
         const message = "Incompatible types";
         input.issues.push(syntaxIssue(input, node.getFirstToken(), message));

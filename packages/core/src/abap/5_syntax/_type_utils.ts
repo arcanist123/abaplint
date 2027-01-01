@@ -470,7 +470,8 @@ export class TypeUtils {
       return this.isAssignable(source.getRowType(), target.getRowType());
     }
 
-    return this.isAssignable(source, target);
+    // # stands for xstring if the operand does not match xsequence
+    return this.isAssignable(source instanceof XSequenceType ? XStringType.get() : source, target);
   }
 
   public isCompareable(source1: AbstractType | undefined, source2: AbstractType | undefined,

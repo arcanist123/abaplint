@@ -162,7 +162,8 @@ export class FieldChain {
         whole = whole ?? context;
         context = offsetLengthType(context, current, children, input);
       } else if (current instanceof ExpressionNode
-          && (current.get() instanceof Expressions.FieldChain || current.get() instanceof Expressions.Constant)) {
+          && (current.get() instanceof Expressions.FieldChain || current.get() instanceof Expressions.Constant
+            || current.get() instanceof Expressions.TextElement)) {
         // the name in parentheses, "struct-(name)", the component is found at runtime
         if (current.get() instanceof Expressions.FieldChain) {
           FieldChain.runSyntax(current, input, ReferenceType.DataReadReference);

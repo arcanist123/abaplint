@@ -440,6 +440,9 @@ export class Source {
         } else if (get instanceof Expressions.FieldChain) {
           const found = FieldChain.runSyntax(first, input, type, allowGenericDeference);
           context = arithmetic === true ? this.infer(context, found, bit === false) : found;
+        } else if (get instanceof Expressions.TextElement && context !== undefined) {
+          // not the operand itself but a name in parentheses, "method( )-(text-001)", the component is found at runtime
+          context = VoidType.get(CheckSyntaxKey);
         } else if (get instanceof Expressions.StringTemplate) {
           const found = StringTemplate.runSyntax(first, input);
           context = arithmetic === true ? this.infer(context, found, bit === false) : found;

@@ -1557,8 +1557,8 @@ export class BasicTypes {
     const constant = dynamic.findDirectExpression(Expressions.Constant);
     const name = dynamic.getChildren().slice(1, -1).map(c => c.concatTokens()).join("");
 
-    if (/^text-\w{3}$/i.test(name)) {
-      return; // a text symbol, also with a structure "text", it is parsed as a field chain
+    if (dynamic.findDirectExpression(Expressions.TextElement)) {
+      return;
     }
 
     let type: AbstractType | undefined = undefined; // a number with a sign, "(-1)"

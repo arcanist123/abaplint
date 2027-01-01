@@ -18,6 +18,7 @@ import {SyntaxInput, syntaxIssue} from "./_syntax_input";
 import {superClassChain} from "./_super_classes";
 import {parenthesized, withoutParentheses} from "./_parenthesized_operand";
 import {booleanFunction} from "./_boolean_function";
+import {isBitExpression} from "./_bit_arithmetic";
 
 // todo: refactor to static? for performance
 export class TypeUtils {
@@ -479,10 +480,9 @@ export class TypeUtils {
       return true;
     }
 
-    if (source1 instanceof HexType && this.isCalculated(node1) && source2 instanceof IntegerType) {
-      return false;
-    }
-    if (source2 instanceof HexType && this.isCalculated(node2) && source1 instanceof IntegerType) {
+    // the result of a bit expression does not count as a number, unlike a field of type x or xstring
+    if ((source1 instanceof IntegerType && isBitExpression(node2))
+        || (source2 instanceof IntegerType && isBitExpression(node1))) {
       return false;
     }
 
@@ -689,9 +689,7 @@ export class TypeUtils {
   public isAssignableNew(source: AbstractType | undefined,
                          target: AbstractType | undefined,
                          node: ExpressionNode | undefined): boolean {
-    const calculated = node?.findFirstExpression(Expressions.ArithOperator) !== undefined;
-
-    if (calculated && source instanceof HexType && target instanceof IntegerType) {
+    if (target instanceof IntegerType && source instanceof XStringType && node !== undefined && isBitExpression(node)) {
       return false;
     }
 
@@ -702,6 +700,12 @@ export class TypeUtils {
                             target: AbstractType | undefined,
                             node?: ExpressionNode,
                             builtin = false): boolean {
+    // "x BIT-AND y", unlike a field of type xstring the result is converted to type x of any length. It is not
+    // converted to a number or to a character-like type
+    if (source instanceof XStringType && node !== undefined && isBitExpression(node)) {
+      return !(target instanceof StructureType || target instanceof TableType) && this.isByteLikeOperand(target);
+    }
+
     if (builtin === false && this.isParenthesizedOperand(node)
         && (TypeUtils.isNumeric(target) || target instanceof NumericGenericType
           || target instanceof PGenericType || target instanceof DecFloatType)) {

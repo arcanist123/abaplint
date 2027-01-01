@@ -24,7 +24,7 @@ import {CorrespondingBody} from "./corresponding_body";
 import {BuiltIn, BuiltInMethod} from "../_builtin";
 import {BuiltInCall} from "../_builtin_call";
 import {checkConcatenationParentheses, checkParenthesizedOperand, constructors} from "../_parenthesized_operand";
-import {checkBitArithmetic} from "../_bit_arithmetic";
+import {checkBitArithmetic, isBitExpression} from "../_bit_arithmetic";
 import {checkFirstCalculationOperand, checkNextCalculationOperand} from "../_character_function_operand";
 import {prepareExact, recordOperandType} from "../_exact";
 import {AttributeChain} from "./attribute_chain";
@@ -343,6 +343,10 @@ export class Source {
           && (this.reportUnderivableBitNot(node, first, input) || this.reportNonByteLike(constructed.type, node, input))) {
         return VoidType.get(CheckSyntaxKey);
       }
+      if (bitNots > 0) {
+        // "BIT-NOT CONV ty( foo )"
+        constructed.type = this.bitExpressionType(constructed.type);
+      }
       const operator = children.findIndex(c => c.get() instanceof Expressions.ArithOperator
         || (c instanceof TokenNode && (c.getFirstToken().getStr() === "&&" || c.getFirstToken().getStr() === "&")));
       if (operator === -1) {
@@ -368,8 +372,6 @@ export class Source {
     let negated = bitArithmetic === false && this.startsWithBitNot(node);
     let hexExpected = false;
     let hexNext = false;
-    // an operand of a bit operator has a type that is only known at runtime, or is a header line
-    let bytesAtRuntime = false;
     // an arithmetic operator has been seen, so the operands that follow
     // determine a calculation type rather than simply replacing the context
     let arithmetic = false;
@@ -493,9 +495,6 @@ export class Source {
           input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
           return VoidType.get(CheckSyntaxKey);
         }
-        if (this.isRuntimeType(context) || context instanceof TableType) {
-          bytesAtRuntime = true;
-        }
         if (hexNext === false) {
           hexExpected = false;
         }
@@ -536,12 +535,21 @@ export class Source {
       return this.signedType(context);
     }
 
-    if (bytesAtRuntime === true) {
-      // not the generic type or the table, the result of "x BIT-AND <any>" is byte-like
-      return XStringType.get();
+    if (bit === true || this.startsWithBitNot(node)) {
+      return this.bitExpressionType(context);
     }
 
     return context;
+  }
+
+  /** the result of BIT-AND, BIT-OR, BIT-XOR and BIT-NOT is an xstring, whatever the types of the operands are, "x BIT-AND x"
+   * and "BIT-NOT <any>". An operand that is unknown or already reported stays as it is */
+  private static bitExpressionType(operand: AbstractType | undefined): AbstractType | undefined {
+    if (operand === undefined || operand instanceof UnknownType
+        || (operand instanceof VoidType && operand.getVoided() === CheckSyntaxKey)) {
+      return operand;
+    }
+    return XStringType.get();
   }
 
   /** the constructor expression is followed by an operator, "COND #( ... ) + 1" */
@@ -552,7 +560,7 @@ export class Source {
 
   // without a type from the context, COND # and SWITCH # take the type of their first result, which an arithmetic
   // expression, "x + 1", "- x" or "( x )", and a numeric built-in function, "strlen( s )", do not give,
-  // a bit expression, "x BIT-OR y", does
+  // a bit expression, "x BIT-OR y" or "( x BIT-OR y )", does
   private static reportCalculatedFirstResult(node: ExpressionNode, foundType: AbstractType | undefined, input: SyntaxInput): boolean {
     if (node.findDirectExpression(Expressions.TypeNameOrInfer)?.concatTokens() !== "#"
         || (foundType !== undefined && foundType.isGeneric() === false)) {
@@ -564,13 +572,12 @@ export class Source {
       const children = body!.getChildren();
       result = children[children.indexOf(result) + 1] as ExpressionNode | undefined;
     }
-    if (!(result instanceof ExpressionNode) || !(result.get() instanceof Expressions.Source)) {
+    if (!(result instanceof ExpressionNode) || !(result.get() instanceof Expressions.Source) || isBitExpression(result)) {
       return false;
     }
     const first = result.getFirstChild();
     const call = BuiltInCall.fromSource(result, input);
-    const calculated = result.findDirectExpressions(Expressions.ArithOperator)
-      .some(o => o.concatTokens().toUpperCase().startsWith("BIT-") === false)
+    const calculated = result.findDirectExpression(Expressions.ArithOperator) !== undefined
       || this.isSign(first)
       || (first instanceof TokenNode && first.getFirstToken().getStr() === "(")
       || (call !== undefined && BuiltInCall.isNumeric(call));

@@ -14,18 +14,25 @@ import {TypeUtils} from "./_type_utils";
 import {checkFieldSymbolTyping, hasGenericLengthFieldSymbol} from "./_typing_check";
 
 /** "ASSIGN p-a+4(1) TO <fs>" without RANGE, where "p" is a formal parameter: its limits are only known at runtime, like the
- * ones of a field symbol. Returns undefined if the limits of the field apply. That is also the case for the forms that take
+ * ones of a field symbol. With a name as the offset or length, "c+one(4)", the limits of the field are not looked at either,
+ * also for a constant. Returns undefined if the limits of the field apply. That is also the case for the forms that take
  * no offset or length of a static data object at all: an inline field symbol, INCREMENT and ELSE UNASSIGN */
-export function assignParameterRange(statement: StatementNode, source: ExpressionNode, input: SyntaxInput): SubstringRange | undefined {
+export function assignSourceRange(statement: StatementNode, source: ExpressionNode, input: SyntaxInput): SubstringRange | undefined {
   const target = statement.findDirectExpression(Expressions.FSTarget);
-  const isKnown = isPartOfParameter(source, input) === false
+  const isKnown = (isPartOfParameter(source, input) === false && hasNamedOffsetOrLength(source) === false)
     || target?.findDirectExpression(Expressions.InlineFS) !== undefined
     || hasWord(statement, "INCREMENT")
     || hasWord(statement, "UNASSIGN");
   return isKnown ? undefined : {};
 }
 
-/** A substring outside of the field of a parameter is accepted by assignParameterRange, and one with a negative number by
+function hasNamedOffsetOrLength(source: ExpressionNode): boolean {
+  const chain = source.findDirectExpression(Expressions.FieldChain);
+  return chain?.findDirectExpressionsMulti([Expressions.FieldOffset, Expressions.FieldLength])
+    .some(n => n.findDirectExpression(Expressions.SimpleFieldChain2) !== undefined) === true;
+}
+
+/** A substring outside of the field is accepted by assignSourceRange, and one with a negative number by
  * checkNegativeSubstring, but it has a type and a length, which must fit the typing of the field symbol or the type behind
  * CASTING. "type" is the one of the substring, "likeType" the one of the operand of CASTING LIKE */
 export function checkAssignParameter(statement: StatementNode, source: ExpressionNode, type: AbstractType | undefined,

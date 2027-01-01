@@ -37,8 +37,8 @@ export function offsetLengthType(context: AbstractType | undefined, node: Expres
 
 // The offset or length of the source of ASSIGN with RANGE, the substring can leave the field, but not the data object behind
 // RANGE. Only numbers are compared with its limits, a variable or a constant is left to the runtime. Without RANGE the same
-// applies to a formal parameter, its limits are not known. Returns undefined if the usual checks apply: without
-// "substringRange", for structures, numbers and utclong, for an offset without a length, and for the length "*" behind an
+// applies to a formal parameter, its limits are not known, and to a constant as the offset or length. Returns undefined if the
+// usual checks apply: without "substringRange", for structures, numbers and utclong, for an offset without a length, and for the length "*" behind an
 // offset, it is the rest of the field
 function rangeSubstring(context: AbstractType | undefined, whole: AbstractType | undefined, offset: number | undefined,
                         length: number | undefined, node: ExpressionNode, chain: readonly INode[],

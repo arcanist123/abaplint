@@ -47,6 +47,12 @@ export function constantNumber(field: ExpressionNode, input: SyntaxInput): numbe
   return text === undefined || text.includes("-") ? undefined : Number(text);
 }
 
+/** Like constantNumber, but also for a value with a sign, "-4", or "4-" in quotes */
+export function signedConstantNumber(field: ExpressionNode, input: SyntaxInput): number | undefined {
+  const text = wholeNumber(field, input);
+  return text?.endsWith("-") ? -Number(text.slice(0, -1)) : text === undefined ? undefined : Number(text);
+}
+
 /** A constant, or a component of a structured one, with a value below zero, "-4", or "4-" in quotes.
  * False for a variable, and if the value is not known or not a whole number */
 export function isNegativeConstant(field: ExpressionNode, input: SyntaxInput): boolean {

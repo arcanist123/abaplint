@@ -8,6 +8,7 @@ import {ClassConstant} from "../types/class_constant";
 import {IdentifierMeta} from "../types/_typed_identifier";
 import {findChainStart} from "./_dashed_variable";
 import {FieldChain} from "./expressions/field_chain";
+import {numberLength} from "./expressions/_substring";
 import {bytesFromComponent} from "./_fragment_view";
 import {SubstringRange, SyntaxInput} from "./_syntax_input";
 
@@ -48,7 +49,7 @@ export function assignRange(source: ExpressionNode, range: ExpressionNode, range
   const total = bytesFromComponent(type, []);
   const bytesBefore = bytes === undefined || total === undefined ? undefined : total - bytes;
   // the end of "f(4)" is not known here, but its start is the one of "f"
-  return {bytes: isPart ? undefined : bytes, bytesBefore};
+  return {bytes: isPart ? undefined : bytes, bytesBefore, isNumber: numberLength(type) !== undefined};
 }
 
 /** a field symbol or formal parameter, or a component of it, but not what a reference in it points to */

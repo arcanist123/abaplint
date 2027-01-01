@@ -222,7 +222,7 @@ describe("check_syntax, ASSIGN with an offset or length and RANGE", () => {
   check("without RANGE", [
     `ASSIGN f-a(5) TO <any>.`,
     `ASSIGN f-a+4(1) TO <any>.`,
-    `ASSIGN f-a+four(1) TO <any>.`,
+    `ASSIGN f-a+four(*) TO <any>.`,
     `ASSIGN f-a+4(1) TO <any> CASTING TYPE c.`,
     `ASSIGN c10+12(1) TO <any>.`,
   ], BOUNDS);

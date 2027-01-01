@@ -8,7 +8,7 @@ import {CGenericType, CharacterType, CLikeType, CSequenceType, DateType, DecFloa
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {IdentifierMeta} from "../../types/_typed_identifier";
 import {characterStartSubstring} from "../_character_start";
-import {constantNumber, findConstant, isNegativeConstant} from "../_constant_operand";
+import {constantNumber, findConstant, isNegativeConstant, signedConstantNumber} from "../_constant_operand";
 import {CheckSyntaxKey, SubstringRange, SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {FieldOffset} from "./field_offset";
 import {FieldLength} from "./field_length";
@@ -37,12 +37,15 @@ export function offsetLengthType(context: AbstractType | undefined, node: Expres
 
 // The offset or length of the source of ASSIGN with RANGE, the substring can leave the field, but not the data object behind
 // RANGE. Only numbers are compared with its limits, a variable or a constant is left to the runtime. Without RANGE the same
-// applies to a formal parameter, its limits are not known. Returns undefined if the usual checks apply: without
-// "substringRange", for structures, numbers and utclong, for an offset without a length, and for the length "*" behind an
-// offset, it is the rest of the field
+// applies to a formal parameter, its limits are not known, and to a constant as the offset or length. Returns undefined if the
+// usual checks apply: without "substringRange", for structures, for an offset without a length, and for the length "*" behind an
+// offset, it is the rest of the field. Numbers and utclong are checked by numberSubstring
 function rangeSubstring(context: AbstractType | undefined, whole: AbstractType | undefined, offset: number | undefined,
                         length: number | undefined, node: ExpressionNode, chain: readonly INode[],
                         input: SyntaxInput): AbstractType | undefined {
+  if (numberLength(context) !== undefined) {
+    return numberSubstring(context, offset, length, node, chain, input);
+  }
   const range = input.substringRange;
   const lengthNode = chain.find(c => c.get() instanceof Expressions.FieldLength);
   const isNegative = chain.some(isNegativeNumber);
@@ -70,6 +73,67 @@ function rangeSubstring(context: AbstractType | undefined, whole: AbstractType |
   return node === lengthNode && length !== undefined ? partType(context, length, length + 1) : context;
 }
 
+// A numeric field or utclong as the source of ASSIGN has no substrings, but a memory area next to it that is long enough for the
+// same type can be assigned. With a variable as the offset or length that is only known at runtime. With numbers and constants
+// the length has to be the one of the field, and the offset a multiple of it. The limits of RANGE are the ones of rangeSubstring.
+// Two numbers, "i+4(4)", stay inside of the field, if its limits are known. Returns undefined if the usual checks apply
+function numberSubstring(context: AbstractType | undefined, offset: number | undefined, length: number | undefined,
+                         node: ExpressionNode, chain: readonly INode[], input: SyntaxInput): AbstractType | undefined {
+  const fieldLength = numberLength(context);
+  const range = input.substringRange ?? (chain.some(isNegativeNumber) ? {} : undefined);
+  if (range === undefined || context === undefined || fieldLength === undefined || isLoose(node, input) === false
+      || takesWholeNumber(fieldLength, chain, input)) {
+    return undefined;
+  } else if (node.get() instanceof Expressions.FieldLength && leavesRange(range, context, chain)) {
+    const message = "The offset and length are outside of the data object behind RANGE";
+    input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
+    return VoidType.get(CheckSyntaxKey);
+  }
+  const whole: SyntaxInput = {...input, issues: []};
+  substringType(context, offset, length, node, chain, whole);
+  if (whole.issues.length === 0 || isNextToNumber(fieldLength, chain, input) === false) {
+    return undefined;
+  }
+  range.outside = true;
+  return context;
+}
+
+function takesWholeNumber(fieldLength: number, chain: readonly INode[], input: SyntaxInput): boolean {
+  return chain.every(c => !(c instanceof ExpressionNode)
+    || (c.get() instanceof Expressions.FieldOffset ? staticOffsetOrLength(c, input) === 0
+      : !(c.get() instanceof Expressions.FieldLength) || isFullLength(c) || staticOffsetOrLength(c, input) === fieldLength));
+}
+
+function isNextToNumber(fieldLength: number, chain: readonly INode[], input: SyntaxInput): boolean {
+  const offsetNode = chain.find(c => c.get() instanceof Expressions.FieldOffset);
+  const lengthNode = chain.find(c => c.get() instanceof Expressions.FieldLength);
+  const offset = offsetNode instanceof ExpressionNode ? staticOffsetOrLength(offsetNode, input) : 0;
+  if (lengthNode === undefined && isPartOfFieldSymbol(chain) === false) {
+    return false;
+  } else if (offset === undefined) {
+    return true;
+  } else if (lengthNode && isFullLength(lengthNode)) {
+    return false;
+  }
+  const length = lengthNode instanceof ExpressionNode ? staticOffsetOrLength(lengthNode, input) : fieldLength;
+  // the offset is expected to be taken as a number of 32 bits without a sign, for a packed number with 3 bytes -4 is a multiple
+  return length === undefined || (length === fieldLength && (offset < 0 ? offset + 2 ** 32 : offset) % fieldLength === 0);
+}
+
+/** the value of a number or a constant as the offset or length, also a negative one, undefined for a variable and "*" */
+export function staticOffsetOrLength(node: ExpressionNode, input: SyntaxInput): number | undefined {
+  const field = node.findDirectExpression(Expressions.SimpleFieldChain2);
+  if (field) {
+    return signedConstantNumber(field, input);
+  }
+  return node.get() instanceof Expressions.FieldOffset ? FieldOffset.value(node, input) : FieldLength.value(node, input);
+}
+
+/** the length in bytes of a numeric field or utclong, undefined for every other type */
+export function numberLength(type: AbstractType | undefined): number | undefined {
+  return type instanceof UTCLongType ? UTCLONG_BYTE_LENGTH : numericByteLength(type);
+}
+
 /** a number with a minus as the offset or length, which is only parsed for the source of ASSIGN, the target of WRITE TO and
  * the name in SUBMIT */
 export function isNegativeNumber(node: INode): boolean {
@@ -79,7 +143,10 @@ export function isNegativeNumber(node: INode): boolean {
 }
 
 /** a number with a minus, "c+-4(1)", or a constant with a negative value, "c+neg(1)", as the offset or length */
-export function isNegativeOffsetOrLength(node: ExpressionNode, input: SyntaxInput): boolean {
+export function isNegativeOffsetOrLength(node: INode, input: SyntaxInput): boolean {
+  if (!(node instanceof ExpressionNode)) {
+    return false;
+  }
   const field = node.findDirectExpression(Expressions.SimpleFieldChain2);
   return field !== undefined ? isNegativeConstant(field, input) : isNegativeNumber(node);
 }
@@ -101,7 +168,8 @@ function leavesRange(range: SubstringRange, context: AbstractType, chain: readon
   if (length === undefined) {
     return false;
   }
-  const size = context instanceof HexType ? 1 : 2;
+  // for a number that is a component of a structure, the limits are also expected to be compared in characters
+  const size = context instanceof HexType || range.isNumber ? 1 : 2;
   const {bytes = Infinity, bytesBefore = Infinity} = range;
   return [offset ?? 0, length, (offset ?? 0) + length].some(n => n * size > bytes || -n * size > bytesBefore);
 }
@@ -331,6 +399,12 @@ function keepsTypeOfFieldSymbol(context: AbstractType | undefined, whole: Abstra
     // the length "*" is the rest of the field, so there has to be one, "<fs>+4(*)"
     && !(children[index].get() instanceof Expressions.FieldOffset && children.some(isFullLength))
     && between.every(isComponentAccess);
+}
+
+/** "<fs>" or "<fs>-comp", also with an offset and length, but not what a reference in it points to */
+export function isPartOfFieldSymbol(chain: readonly INode[]): boolean {
+  return chain[0]?.get() instanceof Expressions.SourceFieldSymbol && chain.slice(1).every(c => isComponentAccess(c)
+    || c.get() instanceof Expressions.FieldOffset || c.get() instanceof Expressions.FieldLength);
 }
 
 // "-comp", but not "->attr", "->*" or a table expression, the memory area behind these is not the one of the field symbol

@@ -1,13 +1,13 @@
 import * as Expressions from "../2_statements/expressions";
-import {ExpressionNode, StatementNode, TokenNode} from "../nodes";
+import {ExpressionNode, StatementNode} from "../nodes";
 import {CharacterType, DataReference, DateType, GenericObjectReferenceType, HexType, NumericType, ObjectReferenceType, StringType,
   StructureType, TableType, TimeType, XStringType} from "../types/basic";
 import {AbstractType} from "../types/basic/_abstract_type";
-import {Dash, ParenLeft} from "../1_lexer/tokens";
+import {ParenLeft} from "../1_lexer/tokens";
 import {characterLikeLength, characterStartLength} from "./_character_start";
 import {FieldChain} from "./expressions/field_chain";
 import {FieldLength} from "./expressions/field_length";
-import {isNegativeOffsetOrLength, partType} from "./expressions/_substring";
+import {isNegativeOffsetOrLength, isPartOfFieldSymbol, numberLength, partType} from "./expressions/_substring";
 import {SyntaxInput, syntaxIssue} from "./_syntax_input";
 import {hasGenericLengthFieldSymbol} from "./_typing_check";
 
@@ -36,7 +36,7 @@ export function checkNegativeSubstring(statement: StatementNode, source: Express
       || chain.findDirectExpression(Expressions.TableBody) !== undefined
       || chain.getChildren().some(c => c.get() instanceof ParenLeft)) {
     message = `ASSIGN, the offset or length "${negative.concatTokens()}" is not possible here`;
-  } else if (length === undefined && isPartOfFieldSymbol(chain) === false) {
+  } else if (length === undefined && isPartOfFieldSymbol(chain.getChildren()) === false) {
     message = "ASSIGN, an offset needs a length";
   } else if (isOutsideRange) {
     message = `ASSIGN, "${source.concatTokens()}" is not a part of the data object behind RANGE`;
@@ -48,8 +48,9 @@ export function checkNegativeSubstring(statement: StatementNode, source: Express
   }
 }
 
-/** The type of "c+-4(1)" or "c(-1)", if the length is known, it must fit the field symbol like the one of a substring outside of
- * a parameter. "type" is the one of the source. Undefined without a negative number or constant, and for a generic field */
+/** The type of "c+-4(1)" or "c(-1)", if the length is known or the field is a number, it must fit the field symbol like the one
+ * of a substring outside of a parameter. "type" is the one of the source. Undefined without a negative number or constant, and
+ * for a generic field */
 export function negativeSubstringType(source: ExpressionNode | undefined, type: AbstractType | undefined,
                                       input: SyntaxInput): AbstractType | undefined {
   const chain = source?.findDirectExpression(Expressions.FieldChain);
@@ -57,24 +58,18 @@ export function negativeSubstringType(source: ExpressionNode | undefined, type: 
   const lengthNode = chain?.findDirectExpression(Expressions.FieldLength);
   const length = lengthNode ? FieldLength.value(lengthNode, input) : undefined;
   const field = chain ? FieldChain.fieldOfSubstring(chain) : undefined;
-  if (source === undefined || chain === undefined || length === undefined || field === undefined
+  if (source === undefined || chain === undefined || field === undefined || (length === undefined && numberLength(field) === undefined)
       || [offsetNode, lengthNode].some(n => n !== undefined && isNegativeOffsetOrLength(n, input)) === false
       || field.isGeneric() || hasGenericLengthFieldSymbol(source, input)) {
     return undefined;
-  } else if (length > 0 && (field instanceof CharacterType || field instanceof HexType || field instanceof NumericType
-      || field instanceof DateType || field instanceof TimeType)) {
+  } else if (length !== undefined && length > 0
+      && (field instanceof CharacterType || field instanceof HexType || field instanceof NumericType
+        || field instanceof DateType || field instanceof TimeType)) {
     // behind a field symbol the type of the source is the one of the whole field
     const whole = field instanceof DateType ? 8 : field instanceof TimeType ? 6 : field.getLength();
     return partType(field, length, whole);
   }
   return type;
-}
-
-/** "<fs>" or "<fs>-comp", but not what a reference in it points to */
-function isPartOfFieldSymbol(chain: ExpressionNode): boolean {
-  const [first, ...rest] = chain.getChildren();
-  return first.get() instanceof Expressions.SourceFieldSymbol && rest.every(c => c instanceof TokenNode
-    ? c.get() instanceof Dash : c.get() instanceof Expressions.ComponentName || c.get() instanceof Expressions.FieldOffset);
 }
 
 /** numbers are reported by the check of the substring */

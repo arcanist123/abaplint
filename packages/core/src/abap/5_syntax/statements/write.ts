@@ -12,7 +12,7 @@ import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {FieldName} from "../expressions/field_name";
 import {BuiltInCall} from "../_builtin_call";
 import {AbstractType} from "../../types/basic/_abstract_type";
-import {CSequenceType, DataType, SimpleType, UTCLongType} from "../../types/basic";
+import {CSequenceType, DataType, SimpleType, StructureType, TableAccessType, TableType, UTCLongType} from "../../types/basic";
 import {ignoreSubstringBounds, isFullLength, isNegativeNumber, reportNegativeNumber} from "../expressions/_substring";
 
 export class Write implements StatementSyntax {
@@ -72,10 +72,16 @@ export class Write implements StatementSyntax {
       const negative = Write.findWrongNegative(target);
       const usualBounds = negative === undefined && Write.hasUsualBounds(target);
       // "WRITE ... TO itab INDEX" needs an internal table
-      const isOrdinary = usualBounds === false && node.findDirectTokenByText("INDEX") === undefined;
+      const withIndex = node.findDirectTokenByText("INDEX") !== undefined;
+      const isOrdinary = usualBounds === false && withIndex === false;
       const targetType = Target.runSyntax(target, usualBounds ? input : ignoreSubstringBounds(input, target));
       if (negative) {
         reportNegativeNumber(negative, input);
+      } else if (withIndex && usualBounds === false && targetType instanceof TableType && input.scope.isAnyOO() === false) {
+        if (Write.hasWritableRows(targetType, input) === false) {
+          const message = `"${target.concatTokens()}" must be a standard table without secondary keys and with a character-like row type`;
+          input.issues.push(syntaxIssue(input, target.getFirstToken(), message));
+        }
       } else if (new TypeUtils(input.scope).isCharLikeField(targetType) === false
           && (isOrdinary === false || Write.isKnownAtRuntime(targetType) === false)) {
         const message = `"${target.concatTokens()}" must be a character-like field (data type C, N, D, or T, got "${
@@ -84,6 +90,17 @@ export class Write implements StatementSyntax {
       }
     }
 
+  }
+
+  // "WRITE ... TO itab INDEX n" writes into a row of the table, also if it has a header line. It is obsolete and not possible in classes
+  private static hasWritableRows(table: TableType, input: SyntaxInput): boolean {
+    const access = table.getAccessType();
+    if ((access !== undefined && access !== TableAccessType.standard) || (table.getOptions().secondary ?? []).length > 0) {
+      return false;
+    }
+    const row = table.getRowType();
+    const utils = new TypeUtils(input.scope);
+    return row instanceof StructureType ? utils.isFlatCharLike(row) : utils.isCharLikeField(row);
   }
 
   // generic types that can have a character-like field behind them, in addition to those of isCharLikeField()

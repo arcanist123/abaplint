@@ -6,13 +6,14 @@ import {AttributeName} from "./attribute_name";
 import {Dereference} from "./dereference";
 import {dynAttr, dynComp} from "./_dynamic_access";
 
-/** negative: see FieldOffset, for the offset and length at the end of the target */
+/** writeTo: the target of WRITE TO, the offset and length at the end can be negative numbers, see FieldOffset, and can be behind
+ * the table body, "WRITE c TO itab[]+1(1) INDEX 1" */
 export class Target extends Expression {
-  private readonly options: {negative?: boolean};
+  private readonly writeTo: boolean;
 
-  public constructor(options: {negative?: boolean} = {}) {
+  public constructor(options: {writeTo?: boolean} = {}) {
     super();
-    this.options = options;
+    this.writeTo = options.writeTo === true;
   }
 
   public getRunnable(): IStatementRunnable {
@@ -24,9 +25,10 @@ export class Target extends Expression {
     const clas = seq(ClassName, tok(StaticArrow), AttributeName);
     const start = altPrio(Cast, NewObject, clas, TargetField, TargetFieldSymbol);
 
-    const fields = seq(optPrio(new FieldOffset(this.options)), optPrio(new FieldLength(this.options)));
+    const negative = this.writeTo;
+    const fields = seq(optPrio(new FieldOffset({negative})), optPrio(new FieldLength({negative})));
 
-    const optional = altPrio(TableBody, fields);
+    const optional = this.writeTo ? seq(optPrio(TableBody), fields) : altPrio(TableBody, fields);
 
     return altPrio(InlineData, InlineFS, seq(start, something, optional));
   }

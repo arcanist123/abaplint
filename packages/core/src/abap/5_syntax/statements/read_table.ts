@@ -16,7 +16,7 @@ import {InlineFS} from "../expressions/inline_fs";
 import {TypeUtils} from "../_type_utils";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {checkDataReferenceTyping, checkFieldSymbolTyping} from "../_typing_check";
-import {fitsStructureAtRuntime} from "../_substring_parameter";
+import {fitsStructureAtRuntime, hasRuntimeLength} from "../_substring_parameter";
 import {BuiltIn} from "../_builtin";
 import {BuiltInCall} from "../_builtin_call";
 import {Release, releaseAtLeast} from "../../../version";
@@ -118,7 +118,9 @@ export class ReadTable implements StatementSyntax {
     const fromSource = node.findExpressionAfterToken("FROM");
     if (fromSource) {
       const fromType = Source.runSyntax(fromSource, input);
-      if (new TypeUtils(input.scope).isAssignable(fromType, rowType) === false) {
+      // the types are not compared statically if the length of the work area is only known at runtime, "txt+1(len)"
+      if (new TypeUtils(input.scope).isAssignable(fromType, rowType) === false
+          && hasRuntimeLength(fromSource, input) === false) {
         const message = "READ TABLE, FROM must be compatible";
         input.issues.push(syntaxIssue(input, fromSource.getFirstToken(), message));
         return;

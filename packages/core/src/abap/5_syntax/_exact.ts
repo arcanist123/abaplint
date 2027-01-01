@@ -376,7 +376,7 @@ function collect(source: ExpressionNode, typed: boolean, input: SyntaxInput, res
 
 /** the argument of EXACT is a calculation: it has an arithmetic operator or a sign, or it is a numeric function.
  * Undefined if it is a single operand or a bit expression */
-function losslessCalculation(argument: ExpressionNode, input: SyntaxInput): LosslessCalculation | undefined {
+export function losslessCalculation(argument: ExpressionNode, input: SyntaxInput): LosslessCalculation | undefined {
   const calculation = calculationOf(argument, input);
   const call = BuiltInCall.fromSource(argument, input);
   if (calculation.arithmetic === false && (call === undefined || BuiltInCall.isNumeric(call) === false)) {

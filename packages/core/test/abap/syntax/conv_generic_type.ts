@@ -23,6 +23,8 @@ describe("syntax, CONV #( ) for a parameter of a generic type, the type of #", (
     xsequence: {
       "x2": "x2", "xs": "xstring", "x5+1(2)": "x2",
       "c3": "xstring", "i": "xstring", "s": "xstring", "<x>": "xstring", "x2 BIT-AND x2": "xstring", "BIT-NOT x2": "xstring",
+      // handled like a field of type c, if all components are character-like
+      "chl": "xstring", "chl+0(2)": "xstring", "LET z = chl IN z": "xstring", "VALUE chl( a = 'a' )": "xstring", "mix+0(3)": "xstring",
     },
     numeric: {
       "i": "int4", "i8": "integer8", "i1": "int1", "i2": "int2", "p5": "p5/2", "f": "float", "d16": "decfloat16", "d34": "decfloat34",
@@ -92,6 +94,9 @@ describe("syntax, CONV #( ) for a parameter of a generic type, the type of #", (
   for (const code of [
     "lcl=>clike( CONV #( itab ) ).",
     "lcl=>xsequence( CONV #( mix ) ).",
+    "lcl=>xsequence( CONV #( LET z = mix IN z ) ).",
+    "lcl=>xsequence( CONV #( itab ) ).",
+    "lcl=>genx( CONV #( chl ) ).",
     "lcl=>genc( CONV #( nope ) ).",
     "lcl=>pack( c3 ).",
   ]) {
@@ -99,5 +104,64 @@ describe("syntax, CONV #( ) for a parameter of a generic type, the type of #", (
       expect(check(code).length).to.equal(1);
     });
   }
+
+  describe("structure for xsequence", () => {
+    const declarations = `TYPES: BEGIN OF nested, a TYPE c LENGTH 2, s TYPE chl, END OF nested.
+TYPES: BEGIN OF bytes, a TYPE x LENGTH 2, END OF bytes.
+TYPES: BEGIN OF cbytes, a TYPE c LENGTH 2, b TYPE x LENGTH 2, END OF cbytes.
+TYPES: BEGIN OF deep, a TYPE c LENGTH 2, b TYPE string, END OF deep.
+TYPES: BEGIN OF refs, a TYPE c LENGTH 2, b TYPE REF TO i, END OF refs.
+TYPES: BEGIN OF voided, a TYPE c LENGTH 2, b TYPE cl_void=>ty, END OF voided.
+TYPES BEGIN OF incl.
+INCLUDE TYPE chl AS grp RENAMING WITH SUFFIX _g.
+TYPES: z TYPE t, END OF incl.
+CLASS lcl2 DEFINITION.
+  PUBLIC SECTION.
+    CLASS-EVENTS ev EXPORTING VALUE(q) TYPE xsequence.
+    CLASS-METHODS val IMPORTING VALUE(q) TYPE xsequence RETURNING VALUE(r) TYPE chl.
+    CLASS-METHODS fire.
+    METHODS constructor IMPORTING q TYPE xsequence.
+ENDCLASS.
+CLASS lcl2 IMPLEMENTATION.
+  METHOD val.
+  ENDMETHOD.
+  METHOD constructor.
+  ENDMETHOD.
+  METHOD fire.
+    DATA l TYPE chl.
+    RAISE EVENT ev EXPORTING q = CONV #( l ).
+  ENDMETHOD.
+ENDCLASS.
+DATA: snested TYPE nested, sbytes TYPE bytes, scbytes TYPE cbytes, sdeep TYPE deep, srefs TYPE refs, svoided TYPE voided, sincl TYPE incl.
+DATA: ctab TYPE STANDARD TABLE OF chl WITH DEFAULT KEY, chead TYPE STANDARD TABLE OF chl WITH HEADER LINE.
+DATA: mhead TYPE STANDARD TABLE OF mix WITH HEADER LINE, cref TYPE REF TO chl, obj2 TYPE REF TO lcl2.
+FIELD-SYMBOLS: <chl> TYPE chl, <xseq> TYPE xsequence.
+`;
+
+    for (const operand of ["snested", "snested-s", "sincl", "sincl-grp", "chead", "ctab[ 1 ]", "<chl>", "cref->*", "lcl2=>val( x2 )",
+      "CONV #( chl )", "svoided"]) {
+      it("fine, " + operand, () => {
+        expect(check(declarations + `lcl=>xsequence( CONV #( ${operand} ) ).`)).to.deep.equal([]);
+      });
+    }
+
+    for (const statement of [
+      "chl = lcl2=>val( CONV #( chl ) ).",
+      "obj2 = NEW lcl2( CONV #( chl ) ).",
+      "CREATE OBJECT obj2 EXPORTING q = CONV #( chl ).",
+      "CALL METHOD lcl=>xsequence EXPORTING q = CONV #( chl ).",
+      "<xseq> = CONV #( chl ).",
+    ]) {
+      it("fine, " + statement, () => {
+        expect(check(declarations + statement)).to.deep.equal([]);
+      });
+    }
+
+    for (const operand of ["sbytes", "scbytes", "sdeep", "srefs", "ctab", "chead[]", "mhead"]) {
+      it("error, " + operand, () => {
+        expect(check(declarations + `lcl=>xsequence( CONV #( ${operand} ) ).`).length).to.equal(1);
+      });
+    }
+  });
 
 });

@@ -17,6 +17,7 @@ const reg  = Combi.regex;
 const tok  = Combi.tok;
 const optPrio = Combi.optPrio;
 const starPrio = Combi.starPrio;
+const behind = Combi.behind;
 
 const tests = [
   {n: "str1", c: str("foo"),                        t: "foo",     e: true, len: 1},
@@ -37,6 +38,11 @@ const tests = [
   {n: "alt7", c: alt(str("bar"), plus(str("foo"))), t: "foo foo", e: true},
   {n: "alt8", c: alt(str("foo"), str("bar")),       t: "foo bar", e: false},
   {n: "alt9", c: alt(str("foo"), str("bar")),       t: "bar foo", e: false},
+  {n: "behind1", c: seq(reg(/./), behind("FOO"), str("bar")),       t: "foo bar", e: true, len: 1},
+  {n: "behind2", c: seq(reg(/./), behind("FOO"), str("bar")),       t: "moo bar", e: false},
+  {n: "behind3", c: seq(reg(/./), behind("X", WPlusW), str("bar")), t: "a + bar", e: false},
+  {n: "behind4", c: seq(str("a"), reg(/./), behind("X", WPlusW), str("bar")), t: "a + bar", e: true},
+  {n: "behind5", c: seq(behind("FOO"), str("foo")), t: "foo",     e: false},
   {n: "opt1", c: opt(str("foo")),                   t: "foo",     e: true, len: 2},
   {n: "opt3", c: seq(opt(str("foo")), str("bar")),  t: "foo bar", e: true},
   {n: "opt4", c: seq(opt(str("foo")), str("bar")),  t: "bar",     e: true},

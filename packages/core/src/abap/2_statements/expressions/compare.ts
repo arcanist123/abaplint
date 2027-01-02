@@ -1,6 +1,6 @@
-import {seq, ver, tok, plus, optPrio, star, altPrio, Expression, AlsoIn} from "../combi";
+import {seq, ver, tok, plus, optPrio, star, altPrio, behind, Expression, AlsoIn} from "../combi";
 import {FieldSub, ClassName, Constant, Source, MethodCallChain, CompareOperator, SourceFieldSymbolChain, SelectionTable} from ".";
-import {WParenLeft, ParenRightW} from "../../1_lexer/tokens";
+import {WParenLeft, ParenRightW, WParenRightW} from "../../1_lexer/tokens";
 import {Release} from "../../../version";
 import {IStatementRunnable} from "../statement_runnable";
 
@@ -23,12 +23,16 @@ export class Compare extends Expression {
                              "REQUESTED",
                              "INITIAL"));
 
+// "struct-(name) IS ASSIGNED" or "dref->* IS ASSIGNED", which operands are possible is checked in syntax. A field
+// symbol and its static components are matched by fsassign
+    const assigned = seq(behind(ParenRightW, WParenRightW, "*"), "IS", optPrio("NOT"), "ASSIGNED");
+
     const between = seq(optPrio("NOT"), "BETWEEN", Source, "AND", Source);
 
 // a predicative method call, or a predicate function like contains( ), the release is checked in syntax
     const predicate = MethodCallChain;
 
-    const rett = seq(Source, altPrio(seq(CompareOperator, Source), inn, between, sopt));
+    const rett = seq(Source, altPrio(seq(CompareOperator, Source), inn, between, sopt, assigned));
 
     const fsassign = seq(SourceFieldSymbolChain, "IS", optPrio("NOT"), "ASSIGNED");
 

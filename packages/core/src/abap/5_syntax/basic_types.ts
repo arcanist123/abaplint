@@ -777,14 +777,20 @@ export class BasicTypes {
                                qualifiedName);
   }
 
-  /** n of "OCCURS n", undefined when OCCURS is followed by a field, then the value is not known statically */
-  private occursSize(node: ExpressionNode | StatementNode): number | undefined {
+  /** n of "OCCURS n", a literal or a constant, undefined if the value is not known */
+  public occursSize(node: ExpressionNode | StatementNode): number | undefined {
     const after = node.findExpressionAfterToken("OCCURS")
       ?? node.findFirstExpression(Expressions.TypeTable)?.findExpressionAfterToken("OCCURS");
-    if (after?.get() instanceof Expressions.Integer) {
+    if (after === undefined) {
+      return undefined;
+    } else if (after.get() instanceof Expressions.Integer) {
       return parseInt(after.concatTokens(), 10);
+    } else if (after.get() instanceof Expressions.FieldChain) {
+      // only for the references, what is not a constant is not reported
+      FieldChain.runSyntax(after, {...this.input, issues: []}, ReferenceType.DataReadReference);
+      return constantNumber(after, this.input);
     }
-    return undefined;
+    return this.constantInitialSize(after, "OCCURS");
   }
 
   private getRAPBaseEntityName(name: string): string {
@@ -1456,14 +1462,14 @@ export class BasicTypes {
     return parseInt(text, 10);
   }
 
-  /** INITIAL SIZE takes a literal or constant that contains only digits, no sign, an empty one stands for 0.
+  /** INITIAL SIZE and OCCURS take a literal or constant that contains only digits, no sign, an empty one stands for 0.
    * undefined if it does not, which is reported, or if the value of the constant is not known */
-  private constantInitialSize(operand: ExpressionNode): number | undefined {
+  private constantInitialSize(operand: ExpressionNode, addition = "INITIAL SIZE"): number | undefined {
     const text = this.constantText(operand);
     if (text === undefined) {
       return undefined;
     } else if (/^\d*$/.test(text) === false) {
-      const message = `INITIAL SIZE, ${operand.concatTokens()} is not an unsigned numeric constant`;
+      const message = `${addition}, ${operand.concatTokens()} is not an unsigned numeric constant`;
       this.input.issues.push(syntaxIssue(this.input, operand.getFirstToken(), message));
       return undefined;
     }

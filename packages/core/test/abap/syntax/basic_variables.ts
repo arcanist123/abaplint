@@ -3210,13 +3210,13 @@ DATA tab TYPE ty.`;
     expect(tt.getOptions().initialSize).to.equal(4);
   });
 
-  it("table OCCURS with a field, initial size not known statically", () => {
+  it("table OCCURS with a constant, initial size", () => {
     const abap = `
 CONSTANTS lc_size TYPE i VALUE 10.
 DATA: BEGIN OF itab OCCURS lc_size, a TYPE i, END OF itab.`;
     const tt = resolveVariable(abap, "itab")?.getType() as Basic.TableType;
     expect(tt).to.be.instanceof(Basic.TableType);
-    expect(tt.getOptions().initialSize).to.equal(undefined);
+    expect(tt.getOptions().initialSize).to.equal(10);
   });
 
   it("table DEFAULT KEY", () => {

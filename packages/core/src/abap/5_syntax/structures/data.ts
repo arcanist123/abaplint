@@ -11,6 +11,7 @@ import * as Expressions from "../../2_statements/expressions";
 import * as Statements from "../../2_statements/statements";
 import * as Structures from "../../3_structures/structures";
 import {IncludeType} from "../statements/include_type";
+import {BasicTypes} from "../basic_types";
 import {Constant} from "../statements/constant";
 import {Constants} from "./constants";
 import {Ranges} from "../statements/ranges";
@@ -59,10 +60,7 @@ export class Data {
       } else if (c instanceof StatementNode && ctyp instanceof Statements.DataBegin) {
         if (c.findDirectTokenByText("OCCURS")) {
           table = true;
-          const size = c.findExpressionAfterToken("OCCURS");
-          if (size?.get() instanceof Expressions.Integer) {
-            initialSize = parseInt(size.concatTokens(), 10);
-          }
+          initialSize = new BasicTypes(input).occursSize(c);
         }
       } else if (c instanceof StatementNode && ctyp instanceof Statements.IncludeType) {
         // INCLUDES

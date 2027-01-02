@@ -1,6 +1,6 @@
-import {regex as reg, seq, tok, Expression, starPrio} from "../combi";
+import {regex as reg, seq, tok, Expression, starPrio, optPrio} from "../combi";
 import {IStatementRunnable} from "../statement_runnable";
-import {Dash} from "../../1_lexer/tokens";
+import {Dash, DashW} from "../../1_lexer/tokens";
 
 export class FormParamName extends Expression {
   public getRunnable(): IStatementRunnable {
@@ -8,6 +8,6 @@ export class FormParamName extends Expression {
 
     // dashes in form parameter names allowed, intention is not to support this
     // but avoid the structural errors
-    return seq(reg(/^!?[\w$&\*%\/]+$/), starPrio(seq(tok(Dash), r)));
+    return seq(reg(/^!?[\w$&\*%\/]+$/), starPrio(seq(tok(Dash), optPrio(r))), optPrio(tok(DashW)));
   }
 }

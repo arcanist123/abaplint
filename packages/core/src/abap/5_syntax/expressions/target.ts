@@ -3,7 +3,7 @@ import {ExpressionNode} from "../../nodes";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {UnknownType} from "../../types/basic/unknown_type";
 import {INode} from "../../nodes/_inode";
-import {Dash, InstanceArrow, ParenLeft} from "../../1_lexer/tokens";
+import {Dash, DashW, InstanceArrow, ParenLeft} from "../../1_lexer/tokens";
 import {StructureType, ObjectReferenceType, VoidType, DataReference, TableType, XStringType, StringType, GenericObjectReferenceType, CharacterType} from "../../types/basic";
 import {ComponentName} from "./component_name";
 import {AttributeName} from "./attribute_name";
@@ -114,7 +114,10 @@ export class Target {
         readOnlyAttribute = undefined;
       }
 
-      if (current.get() instanceof Dash) {
+      if (current.get() instanceof DashW || (current.get() instanceof Dash && this.isNameMissing(children[currentIndex]))) {
+        input.issues.push(syntaxIssue(input, current.getFirstToken(), "Ending with dash"));
+        return VoidType.get(CheckSyntaxKey);
+      } else if (current.get() instanceof Dash) {
         if (context instanceof UnknownType) {
           return VoidType.get(CheckSyntaxKey);
         } else if (context instanceof TableType && context.isWithHeader() && context.getRowType() instanceof UnknownType) {
@@ -216,6 +219,11 @@ export class Target {
   }
 
 /////////////////////////////////
+
+  // neither a component nor a name in parentheses, "struct-(name)", follows the dash
+  private static isNameMissing(next: INode | undefined): boolean {
+    return !(next?.get() instanceof Expressions.ComponentName) && !(next?.get() instanceof ParenLeft);
+  }
 
   // checks the offset and length of the target, "context" is the type of the whole field
   private static runOffsetLength(node: ExpressionNode, context: AbstractType | undefined, input: SyntaxInput): AbstractType | undefined {

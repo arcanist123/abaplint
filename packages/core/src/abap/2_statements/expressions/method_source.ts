@@ -1,4 +1,4 @@
-import {seq, altPrio, tok, alt, Expression, star} from "../combi";
+import {seq, altPrio, tok, alt, Expression, star, optPrio} from "../combi";
 import {Dash, InstanceArrow, StaticArrow} from "../../1_lexer/tokens";
 import {ClassName, Dynamic, AttributeName, SourceField, SourceFieldSymbol, ComponentName, MethodCall} from ".";
 import {IStatementRunnable} from "../statement_runnable";
@@ -12,7 +12,7 @@ export class MethodSource extends Expression {
     const afterArrow = alt(AttributeName, MethodCall, Dynamic);
     const arrow = altPrio(tok(InstanceArrow), tok(StaticArrow));
     const attr = seq(arrow, afterArrow);
-    const comp = seq(tok(Dash), ComponentName);
+    const comp = seq(tok(Dash), optPrio(ComponentName));
     const attrOrComp = altPrio(attr, comp);
     const staticClass = seq(ClassName, tok(StaticArrow));
     const clas = seq(staticClass, afterArrow);

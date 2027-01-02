@@ -196,7 +196,8 @@ export class Target {
         const message = this.checkReadOnlyAttribute(before, current, input);
         readOnlyAttribute = message === undefined ? undefined : {node: current, message};
       } else if (current instanceof ExpressionNode
-          && (current.get() instanceof Expressions.FieldChain || current.get() instanceof Expressions.Constant)) {
+          && (current.get() instanceof Expressions.FieldChain || current.get() instanceof Expressions.Constant
+            || current.get() instanceof Expressions.TextElement)) {
         // the name in parentheses, "struct-(name)", the component is found at runtime
         if (current.get() instanceof Expressions.FieldChain) {
           FieldChain.runSyntax(current, input, ReferenceType.DataReadReference);

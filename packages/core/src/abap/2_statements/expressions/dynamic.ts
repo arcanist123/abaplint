@@ -1,6 +1,6 @@
 import {seq, altPrio, tok, Expression} from "../combi";
 import {WParenLeft, ParenLeft, ParenRightW, ParenRight, Dash, Plus} from "../../1_lexer/tokens";
-import {FieldChain, Constant, Integer} from ".";
+import {FieldChain, Constant, Integer, TextElement} from ".";
 import {IStatementRunnable} from "../statement_runnable";
 
 export class Dynamic extends Expression {
@@ -12,6 +12,9 @@ export class Dynamic extends Expression {
                     altPrio(FieldChain, Constant, signed),
                     altPrio(tok(ParenRightW), tok(ParenRight)));
 
-    return ret;
+    // "text-001" is a text symbol, while "(text-name)" is a component of a structure "text"
+    const text = seq(altPrio(tok(WParenLeft), tok(ParenLeft)), TextElement, altPrio(tok(ParenRightW), tok(ParenRight)));
+
+    return altPrio(text, ret);
   }
 }

@@ -83,6 +83,14 @@ describe("syntax.ts, PARAMETERS, DECIMALS with a constant or a literal", () => {
     ["nope", 0],
     ["space", 0],
     ["sy-tabix", 0],
+    // an operand in parentheses is not evaluated
+    ["(3)", 0],
+    ["('3')", 0],
+    ["(k3)", 0],
+    ["(cs-i)", 0],
+    ["(lcl=>g)", 0],
+    ["(v)", 0],
+    ["(nope)", 0],
   ];
   for (const [operand, decimals] of tests) {
     it(`DECIMALS ${operand}, has ${decimals}`, () => {

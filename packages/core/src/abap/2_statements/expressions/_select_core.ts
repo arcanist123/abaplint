@@ -1,4 +1,4 @@
-import {seq, altPrio, optPrio, ver, AlsoIn, verNotLang} from "../combi";
+import {seq, altPrio, optPrio, per, ver, AlsoIn, verNotLang} from "../combi";
 import {SQLFieldList, SQLFrom, SQLCond, SQLClient, DatabaseConnection,
   SQLOrderBy, SQLHaving, SQLForAllEntries, SQLHints, SQLFields,
   SQLIntoList, SQLIntoTable, SQLOptions, SQLPrivilegedAccess, SQLPackageSize,
@@ -10,7 +10,8 @@ import {SQLIntoStructure} from "./sql_into_structure";
 import {SQLOffset} from "./sql_offset";
 import {SQLUpTo} from "./sql_up_to";
 
-export function buildSelectSingleCore(allowInto = false): IStatementRunnable {
+/** allowForUpdate: FOR UPDATE [NOWAIT] is possible at the end, it is either there or directly behind SINGLE */
+export function buildSelectSingleCore(allowInto = false, allowForUpdate = false): IStatementRunnable {
   const where = seq("WHERE", SQLCond);
   const sqlFields = ver(Release.v750, SQLFields, {also: AlsoIn.OpenABAP});
   const privileged = ver(Release.v758, SQLPrivilegedAccess);
@@ -32,11 +33,22 @@ export function buildSelectSingleCore(allowInto = false): IStatementRunnable {
     return seq(fieldList, singleBody);
   }
 
+  const afterWhere = seq(groupHaving, trailingOpts, optPrio(intoSingle), conn, optPrio(privileged));
+  let whereAndInto = seq(whereClause, afterWhere);
+  if (allowForUpdate) {
+    // needs WHERE and a trailing INTO, and excludes GROUP BY and HAVING. Only OPTIONS can follow
+    const forUpdate = ver(Release.v757, verNotLang(LanguageVersion.KeyUser, seq("FOR UPDATE", optPrio("NOWAIT"))));
+    const beforeForUpdate = seq(optPrio(privileged),
+                                optPrio(per(SQLBypassingBuffer, verNotLang(LanguageVersion.KeyUser, DatabaseConnection))));
+    const intoForUpdate = seq(optPrio(SQLHints), intoSingle, beforeForUpdate, forUpdate, optPrio(SQLOptions));
+    whereAndInto = altPrio(seq(where, altPrio(intoForUpdate, afterWhere)), afterWhere);
+  }
+
   const singleAfterFrom = seq(
     SQLFrom, client, byp, conn,
     altPrio(
       seq(intoSingle, byp, whereClause, groupHaving, trailingOpts),
-      seq(optPrio(sqlFields), whereClause, groupHaving, trailingOpts, optPrio(intoSingle), conn, optPrio(privileged)),
+      seq(optPrio(sqlFields), whereAndInto),
     ),
   );
   const singleIntoBeforeFrom = seq(intoSingle, SQLFrom, client, byp, conn, whereClause, groupHaving, trailingOpts);

@@ -38,9 +38,11 @@ export class SQLHostVariables {
   public static runCalculations(node: StatementNode, input: SyntaxInput): void {
     const sources = [Expressions.SimpleFieldChain2, Expressions.SimpleSource3, Expressions.Source];
     const chains = new Set<ExpressionNode>();
-    for (const compare of node.findAllExpressionsRecursive(Expressions.SQLCompare)) {
-      for (const chain of [...compare.findDirectExpressions(Expressions.SimpleFieldChain2),
-        ...compare.findDirectExpressions(Expressions.SQLParenCalculation).flatMap(p => p.findAllExpressionsMulti(sources))]) {
+    // the operand of CASE and the values behind WHEN are calculations too, "CASE n + @i WHEN @j THEN"
+    for (const parent of [...node.findAllExpressionsRecursive(Expressions.SQLCompare),
+      ...node.findAllExpressionsRecursive(Expressions.SQLCase)]) {
+      for (const chain of [...parent.findDirectExpressions(Expressions.SimpleFieldChain2),
+        ...parent.findDirectExpressions(Expressions.SQLParenCalculation).flatMap(p => p.findAllExpressionsMulti(sources))]) {
         if (chain.get() instanceof Expressions.SimpleFieldChain2) {
           chains.add(chain);
         }

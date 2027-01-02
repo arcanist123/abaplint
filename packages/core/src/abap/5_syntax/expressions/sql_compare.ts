@@ -35,8 +35,8 @@ export class SQLCompare {
     for (const s of node.findDirectExpressions(Expressions.SimpleFieldChain2)) {
       FieldChain.runSyntax(s, input, ReferenceType.DataReadReference);
     }
-    // also the host variables in the filter of a path, "\_assoc[ f = @c ]-g"
-    for (const s of node.findDirectExpressionsMulti([Expressions.SQLParenCalculation, Expressions.SQLPathForColumn])) {
+    // also the host variables in the filter of a path, "\_assoc[ f = @c ]-g", and in CASE as an operand
+    for (const s of node.findDirectExpressionsMulti([Expressions.SQLParenCalculation, Expressions.SQLPathForColumn, Expressions.SQLCase])) {
       SQLHostVariables.runSyntax(s, input);
     }
 

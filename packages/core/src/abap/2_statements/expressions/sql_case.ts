@@ -1,7 +1,7 @@
 import {SimpleFieldChain2, SimpleSource3, Source, SQLAggregation, SQLFunction, SQLPathForColumn, SQLTypedLiteral} from ".";
 import {Release} from "../../../version";
 import {DashW, ParenLeftW, WAt, WDash, WDashW, WParenLeftW, WParenRightW, WPlusW} from "../../1_lexer/tokens";
-import {Expression, ver, seq, tok, optPrio, opt, altPrio, starPrio, plusPrio, AlsoIn} from "../combi";
+import {Expression, ver, seq, tok, optPrio, altPrio, starPrio, plusPrio, AlsoIn} from "../combi";
 import {IStatementRunnable} from "../statement_runnable";
 import {Constant} from "./constant";
 import {SQLCond} from "./sql_cond";
@@ -23,7 +23,7 @@ export class SQLCase extends Expression {
                           Constant);
     // a "-" without blanks is part of a name, "@sy-uname", and not a subtraction
     const operator = altPrio("+", tok(WDashW), tok(WDash), tok(DashW), "*", "/", "&&");
-    const {paren, minusOrParen} = SQLField.buildCalculation();
+    const {paren, calculation, minusOrParen} = SQLField.buildCalculation();
     // a blank is needed in front of a host variable, "n -@i" is not possible
     const operatorW = altPrio(tok(WPlusW), tok(WDashW), "*", "/", "&&");
     const sub = altPrio(seq(operatorW, altPrio(host, SQLTypedLiteral)),
@@ -35,9 +35,12 @@ export class SQLCase extends Expression {
     const val = altPrio(new SQLCond(true), SQLPathForColumn, Constant, abap, minusOrParen);
     const result = seq(altPrio(parenSource, seq(optPrio("-"), altPrio(source, paren))), starPrio(sub));
     const when = seq("WHEN", val, "THEN", result);
+    // CASE with an operand, the calculation is tried first: it is what is expected here, and with the condition first a
+    // nested CASE is parsed twice per level
+    const whenValue = seq("WHEN", altPrio(seq(calculation, "THEN"), seq(new SQLCond(true), "THEN")), result);
     const else_ = seq("ELSE", result);
-    const operand = altPrio(SQLPathForColumn, SQLFieldName, abap, Constant, minusOrParen);
+    const branches = altPrio(plusPrio(when), seq(calculation, plusPrio(whenValue)));
 
-    return ver(Release.v740sp05, seq("CASE", opt(operand), plusPrio(when), optPrio(else_), "END"), {also: AlsoIn.OpenABAP});
+    return ver(Release.v740sp05, seq("CASE", branches, optPrio(else_), "END"), {also: AlsoIn.OpenABAP});
   }
 }

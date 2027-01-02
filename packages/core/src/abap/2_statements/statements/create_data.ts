@@ -1,6 +1,6 @@
 import {IStatement} from "./_statement";
 import {seq, alt, opt, plus, stopBefore, ver, AlsoIn, verNotLang} from "../combi";
-import {Target, Source, Dynamic, Field, TypeName, SimpleSource3} from "../expressions";
+import {Target, Source, Dynamic, Field, TypeName, SimpleSource3, SubstructureComponent} from "../expressions";
 import {IStatementRunnable} from "../statement_runnable";
 import {Release, LanguageVersion} from "../../../version";
 
@@ -42,7 +42,7 @@ export class CreateData implements IStatement {
     const def = seq(opt(uniq), alt("DEFAULT KEY", emptyKey));
 
     // "INITIAL SIZE" starts the addition, also where the row has components with these names
-    const components = plus(seq(stopBefore("INITIAL", "SIZE"), Field));
+    const components = plus(alt(seq(stopBefore("INITIAL", "SIZE"), Field), SubstructureComponent));
     const kdef = seq(opt(uniq), "KEY", alt(components, Dynamic));
 
     const key = seq("WITH", alt(def, kdef));

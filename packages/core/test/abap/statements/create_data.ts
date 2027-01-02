@@ -51,6 +51,13 @@ const tests = [
   "CREATE DATA ref LIKE TABLE OF row INITIAL SIZE size WITH KEY size initial.",
   "CREATE DATA ref LIKE TABLE OF row WITH KEY size initial INITIAL SIZE size.",
   "CREATE DATA ref LIKE TABLE OF row WITH KEY initial INITIAL SIZE size.",
+  "CREATE DATA ref TYPE TABLE OF ty_row WITH NON-UNIQUE KEY struc-comp.",
+  "CREATE DATA ref TYPE STANDARD TABLE OF (name) WITH KEY struc-comp foo.",
+  "CREATE DATA ref TYPE SORTED TABLE OF ty_row WITH UNIQUE KEY foo struc-comp bar INITIAL SIZE size.",
+  "CREATE DATA ref TYPE HASHED TABLE OF ty_row INITIAL SIZE ref-size WITH UNIQUE KEY struc-comp struc-foo.",
+  "CREATE DATA ref LIKE SORTED TABLE OF row WITH NON-UNIQUE KEY !struc-comp.",
+  "CREATE DATA ref LIKE TABLE OF row WITH KEY /foo/struc-/foo/comp /foo/2nd.",
+  "CREATE DATA ref LIKE TABLE OF row WITH KEY initial-size size-initial with-key unique-length.",
 ];
 
 statementType(tests, "CREATE DATA", Statements.CreateData);
@@ -90,3 +97,15 @@ statementExpectFail([
   "CREATE DATA ref TYPE STANDARD TABLE OF REF TO.",
   "CREATE DATA ref TYPE INDEX TABLE OF REF TO data.",
 ], "CREATE DATA, table of references");
+
+statementExpectFail([
+  "CREATE DATA ref TYPE TABLE OF row WITH KEY struc-.",
+  "CREATE DATA ref TYPE TABLE OF row WITH KEY struc -comp.",
+  "CREATE DATA ref TYPE TABLE OF row WITH KEY struc- comp.",
+  "CREATE DATA ref TYPE TABLE OF row WITH KEY struc-foo-comp.",
+  "CREATE DATA ref TYPE TABLE OF row WITH KEY struc->comp.",
+  "CREATE DATA ref TYPE TABLE OF row WITH KEY struc-comp(2).",
+  "CREATE DATA ref TYPE TABLE OF row WITH KEY struc-comp[].",
+  "CREATE DATA ref TYPE TABLE OF row WITH KEY struc-comp (name).",
+  "CREATE DATA ref TYPE TABLE OF row WITH KEY struc-comp initial size.",
+], "CREATE DATA, component of a substructure in the key");

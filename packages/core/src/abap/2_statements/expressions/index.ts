@@ -253,6 +253,7 @@ export * from "./sql_up_to";
 export * from "./string_template_formatting";
 export * from "./string_template_source";
 export * from "./string_template";
+export * from "./substructure_component";
 export * from "./super_class_name";
 export * from "./switch_body";
 export * from "./table_body";

@@ -12,7 +12,8 @@ export class SQLIn {
 
   public static runSyntax(node: ExpressionNode | StatementNode, input: SyntaxInput): void {
 
-    const setop = node.findDirectExpression(Expressions.SQLSetOpGroup);
+    const setop = node.findDirectExpression(Expressions.SQLSetOpGroup)
+      ?? node.findDirectExpression(Expressions.SQLOrderedSubquery);
     if (setop) {
       SQLSetOpGroup.runSyntax(setop, input);
       return;

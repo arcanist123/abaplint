@@ -21,7 +21,7 @@ function containsAggregation(children: TopChildren): boolean {
       }
       continue;
     }
-    if (child.get() instanceof Expressions.SQLSetOpGroup) {
+    if (child.get() instanceof Expressions.SQLSetOpGroup || child.get() instanceof Expressions.SQLOrderedSubquery) {
       continue;
     }
     if (child.get() instanceof Expressions.SQLFrom) {
@@ -52,7 +52,7 @@ function scanForExprTypes(children: TopChildren, found: Set<ExpressionConstructo
     if (found.size === targets.length) { return; }
     if (!(child instanceof ExpressionNode)) { continue; }
     const e = child.get();
-    if (e instanceof Expressions.SQLSetOpGroup) { continue; }
+    if (e instanceof Expressions.SQLSetOpGroup || e instanceof Expressions.SQLOrderedSubquery) { continue; }
     for (const t of targets) {
       if (e instanceof t) { found.add(t); break; }
     }

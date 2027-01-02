@@ -108,9 +108,10 @@ export class Select {
       }
     }
 
-    // OFFSET
-    for (const s of node.findDirectExpressions(Expressions.SQLSource)) {
-      SQLSource.runSyntax(s, input);
+    for (const offset of node.findDirectExpressions(Expressions.SQLOffset)) {
+      for (const s of offset.findDirectExpressions(Expressions.SQLSource)) {
+        SQLSource.runSyntax(s, input);
+      }
     }
     const upToWhere = node.findDirectExpression(Expressions.SQLCond);
     const isCloud = input.scope.getLanguageVersion() === LanguageVersion.Cloud;

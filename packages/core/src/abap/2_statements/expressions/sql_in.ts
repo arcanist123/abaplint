@@ -4,6 +4,7 @@ import {ParenRight, ParenRightW, WParenLeft, WParenLeftW, WParenRight, WParenRig
 import {Release} from "../../../version";
 import {IStatementRunnable} from "../statement_runnable";
 import {SQLSetOpGroup} from "./sql_set_op_group";
+import {SQLOrderedSubquery} from "./sql_ordered_subquery";
 import {buildSelectCore} from "./_select_core";
 
 export class SQLIn extends Expression {
@@ -20,7 +21,7 @@ export class SQLIn extends Expression {
     // simple subquery for pre-v750 versions: IN ( SELECT ... ), https://github.com/abaplint/abaplint/issues/3999
     const simpleSubSelect = seq("(", "SELECT", buildSelectCore(undefined, false), ")");
 
-    const inn = seq("IN", altPrio(subSelect, simpleSubSelect, listOld, listNeww, SQLSource));
+    const inn = seq("IN", altPrio(subSelect, SQLOrderedSubquery, simpleSubSelect, listOld, listNeww, SQLSource));
 
     return inn;
   }

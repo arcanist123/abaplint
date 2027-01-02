@@ -236,6 +236,7 @@ export * from "./sql_dml_options";
 export * from "./sql_mapping_from_entity";
 export * from "./sql_package_size";
 export * from "./sql_order_by";
+export * from "./sql_ordered_subquery";
 export * from "./sql_over";
 export * from "./sql_over";
 export * from "./sql_path_cardinality";

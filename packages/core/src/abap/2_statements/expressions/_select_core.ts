@@ -44,6 +44,7 @@ export function buildSelectSingleCore(allowInto = false): IStatementRunnable {
   return seq(fieldList, byp, altPrio(singleIntoBeforeFrom, singleAfterFrom));
 }
 
+/** without INTO, "allowOrderBy" is for a subquery: ORDER BY is required, and UP TO and OFFSET follow it */
 export function buildSelectCore(allowInto = false, allowOrderBy = true): IStatementRunnable {
   const where = seq("WHERE", SQLCond);
   const offset = ver(Release.v751, SQLOffset, {also: AlsoIn.OpenABAP});
@@ -67,9 +68,11 @@ export function buildSelectCore(allowInto = false, allowOrderBy = true): IStatem
   const intoForPackSize = seq(SQLIntoTable, extResult, creating);
 
   if (!allowInto) {
+    const orderByUpTo = seq(SQLOrderBy, optPrio(seq(SQLUpTo, optPrio(offset))), optPrio(SQLHints));
+    const tail = allowOrderBy ? orderByUpTo : trailingOpts;
     const afterFromNoInto = seq(
       SQLFrom, client, byp,
-      seq(optPrio(sqlFields), fae, whereClause, groupHaving, ...orderBy, trailingOpts),
+      seq(optPrio(sqlFields), fae, whereClause, groupHaving, tail),
     );
     return altPrio(
       seq("SINGLE", buildSelectSingleCore(false)),

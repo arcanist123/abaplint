@@ -3,11 +3,12 @@ import {ExpressionNode, StatementNode} from "../../nodes";
 import {Source} from "../expressions/source";
 import {Dynamic} from "../expressions/dynamic";
 import {DatabaseTable} from "../expressions/database_table";
+import {mightBeInternalTable} from "../_database_or_internal";
 import {StatementSyntax} from "../_statement_syntax";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
-import {IdentifierMeta, TypedIdentifier} from "../../types/_typed_identifier";
+import {TypedIdentifier} from "../../types/_typed_identifier";
 import {ReferenceType} from "../_reference";
-import {TableAccessType, TableType, UnknownType, VoidType} from "../../types/basic";
+import {TableAccessType, TableType} from "../../types/basic";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {checkDatabaseWorkArea} from "../expressions/_check_database_work_area";
 
@@ -44,14 +45,10 @@ export class InsertDatabase implements StatementSyntax {
    * which looks the same to the parser. An internal table hides a database table of the same name */
   private findInternalTable(name: ExpressionNode, input: SyntaxInput): TypedIdentifier | undefined {
     const found = input.scope.findVariable(name.concatTokens());
-    const type = found?.getType();
-    if (type instanceof TableType) {
-      return found;
-    } else if ((type instanceof VoidType || type instanceof UnknownType)
-        && found?.getMeta().includes(IdentifierMeta.Tables) === false
-        && input.scope.isAnyOO() === false
-        && input.scope.getDDIC().lookupTableOrView2(name.concatTokens()) === undefined) {
-      // might be an internal table
+    if (found === undefined || mightBeInternalTable(found) === false) {
+      return undefined;
+    } else if (found.getType() instanceof TableType
+        || (input.scope.isAnyOO() === false && input.scope.getDDIC().lookupTableOrView2(name.concatTokens()) === undefined)) {
       return found;
     }
     return undefined;

@@ -545,6 +545,19 @@ export class CurrentScope {
     return this.findTypePoolConstant(name);
   }
 
+  /** the work area "name" declared by TABLES, also if it is hidden by a variable of an inner scope */
+  public findTablesWorkArea(name: string): TypedIdentifier | undefined {
+    let search = this.current;
+    while (search !== undefined) {
+      const found = search.getData().vars[name.toUpperCase()];
+      if (found?.getMeta().includes(IdentifierMeta.Tables)) {
+        return found;
+      }
+      search = search.getParent();
+    }
+    return undefined;
+  }
+
   /** true if the variable "name" is declared in a scope inside the one that declares "other" */
   public isInnerVariable(name: string, other: string): boolean {
     let search = this.current;

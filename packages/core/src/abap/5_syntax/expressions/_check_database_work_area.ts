@@ -67,7 +67,8 @@ export function checkDatabaseWorkArea(
     const child = children[i];
     if (child instanceof TokenNode && child.concatTokens().toUpperCase() === "FROM") {
       const next = children[i + 1];
-      if (next instanceof ExpressionNode && next.get() instanceof Expressions.SQLSource) {
+      // it is a Source in the statements that are parsed for an internal table
+      if (next instanceof ExpressionNode && (next.get() instanceof Expressions.SQLSource || next.get() instanceof Expressions.Source)) {
         workArea = next;
       }
       break;
@@ -77,7 +78,9 @@ export function checkDatabaseWorkArea(
     return;
   }
 
-  const source = workArea.findFirstExpression(Expressions.SimpleSource3) ?? workArea.findFirstExpression(Expressions.Source);
+  const source = workArea.get() instanceof Expressions.Source
+    ? workArea
+    : workArea.findFirstExpression(Expressions.SimpleSource3) ?? workArea.findFirstExpression(Expressions.Source);
   if (source === undefined) {
     return;
   }

@@ -11,6 +11,9 @@ import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {checkFieldSymbolTyping} from "../_typing_check";
 import {checkDynamicKeyNames, readDynamicNames, usesSecondaryKey} from "../_using_key";
 import {TableExpression} from "../expressions/table_expression";
+import {runDatabaseTable} from "../_database_or_internal";
+import {checkDatabaseWorkArea} from "../expressions/_check_database_work_area";
+import {AbstractType} from "../../types/basic/_abstract_type";
 
 export class ModifyInternal implements StatementSyntax {
   public runSyntax(node: StatementNode, input: SyntaxInput): void {
@@ -26,6 +29,17 @@ export class ModifyInternal implements StatementSyntax {
     if (TableExpression.checkNotTable(input, target, "MODIFY")) {
       return;
     }
+
+    const database = target ? runDatabaseTable(node, target, input) : undefined;
+    if (database) {
+      const sourceTypes = new Map<ExpressionNode, AbstractType | undefined>();
+      for (const s of node.findDirectExpressions(Expressions.Source)) {
+        sourceTypes.set(s, Source.runSyntax(s, input));
+      }
+      checkDatabaseWorkArea(node, database.table, sourceTypes, input);
+      return;
+    }
+
     // it might be a dynamic target
     const targetType = target ? Target.runSyntax(target, input) : undefined;
 
@@ -70,7 +84,7 @@ export class ModifyInternal implements StatementSyntax {
           return;
         }
       } else if (targetType instanceof StructureType) {
-        // it might originate from a TABLES statement, "TABLES *ztab" declares an additional work area
+        // a database table, but not declared by TABLES, or with additions that are not possible
         if (target.concatTokens().toUpperCase().replace(/^!?\*?/, "") !== targetType.getDDICName()) {
           const message = "Not an internal table";
           input.issues.push(syntaxIssue(input, node.getFirstToken(), message));

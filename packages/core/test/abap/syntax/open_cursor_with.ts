@@ -79,4 +79,14 @@ describe("syntax.ts, OPEN CURSOR FOR WITH and FOR (query)", () => {
     });
   }
 
+  for (const query of [`SELECT f FROM voided`, `${cte} SELECT f FROM +a`, `(query)`]) {
+    it("an inline declaration of the cursor, " + query, () => {
+      const issues = run(`${query}.
+FETCH NEXT CURSOR @cu2 INTO @con.
+CLOSE CURSOR @cu2.
+cu = cu2`, "@DATA(cu2)");
+      expect(issues).to.deep.equal([]);
+    });
+  }
+
 });

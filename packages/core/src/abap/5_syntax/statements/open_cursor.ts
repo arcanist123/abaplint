@@ -1,6 +1,8 @@
 import * as Expressions from "../../2_statements/expressions";
 import {ExpressionNode, StatementNode} from "../../nodes";
+import {IntegerType} from "../../types/basic";
 import {Dynamic} from "../expressions/dynamic";
+import {InlineData} from "../expressions/inline_data";
 import {Target} from "../expressions/target";
 import {SQLHostVariables} from "../expressions/sql_host_variables";
 import {SQLSource} from "../expressions/sql_source";
@@ -17,8 +19,14 @@ export class OpenCursor implements StatementSyntax {
   public runSyntax(node: StatementNode, input: SyntaxInput): void {
 
     const target = node.findDirectExpression(Expressions.SQLTarget);
+    const inline = target?.findDirectExpression(Expressions.Target)?.findDirectExpression(Expressions.InlineData);
+    if (inline) {
+      InlineData.runSyntax(inline, input, IntegerType.get({qualifiedName: "CURSOR", ddicName: "CURSOR"}));
+    }
     for (const t of node.findAllExpressions(Expressions.Target)) {
-      Target.runSyntax(t, input);
+      if (inline === undefined || t.findDirectExpression(Expressions.InlineData) !== inline) {
+        Target.runSyntax(t, input);
+      }
     }
 
     const ctes = node.findDirectExpressions(Expressions.SelectCTE);

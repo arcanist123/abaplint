@@ -423,3 +423,20 @@ const keyUserLoopFail = [
 ];
 
 statementVersionFail(keyUserLoopFail, "SELECT LOOP KeyUser restrictions");
+
+statementType([
+  `SELECT 'X' AS l FROM ztab HAVING COUNT( * ) > 1 INTO @DATA(l).`,
+  `SELECT 'X' AS l FROM ztab INTO @DATA(l).`,
+  `SELECT MAX( MAX( num ) ) OVER( ) AS m FROM ztab GROUP BY col INTO @DATA(m).`,
+  `SELECT col FROM ztab WHERE num = ( SELECT MAX( num ) FROM ztab ) INTO @DATA(col).`,
+  `SELECT MAX( num ) AS m FROM ztab UNION SELECT MIN( num ) AS m FROM ztab INTO @DATA(m).`,
+], "SELECT, no single row, the aggregation is not in the list or grouped", Statements.SelectLoop);
+
+statementType([
+  `SELECT MAX( MAX( num ) ) OVER( ) AS m FROM ztab INTO @DATA(m).`,
+  `SELECT MAX( num ) AS m, COUNT( * ) OVER( ) AS k FROM ztab INTO @DATA(row).`,
+  `SELECT MAX( num ) AS m FROM ztab HAVING COUNT( * ) > 1 INTO @DATA(m).`,
+  `SELECT 'X' AS l, MAX( num ) AS m FROM ztab INTO @DATA(row).`,
+  `SELECT MAX( num ) AS m FROM ztab WHERE col IN ( SELECT col FROM ztab GROUP BY col ) INTO @DATA(m).`,
+  `SELECT MAX( num ) AS m FROM ztab WHERE col IN ( SELECT col FROM ztab UNION SELECT col FROM ztab ) INTO @DATA(m).`,
+], "SELECT, single row, aggregation in the list", Statements.Select);

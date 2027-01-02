@@ -14,6 +14,12 @@ FROM z4t_deliveries
 WHERE due_date       IN @it_date_range
 AND   monster_number IN ( SELECT monster_number FROM +monsters_with_heads )
 INTO TABLE @DATA(lt_deliveries_new).`},
+  {abap: `WITH +c AS ( SELECT f, n FROM ztab ) SELECT SINGLE f, n FROM +c INTO @DATA(row).
+WITH +c AS ( SELECT f, n FROM ztab ) SELECT COUNT( * ) FROM +c INTO @DATA(count).
+WITH +c AS ( SELECT f, n FROM ztab ) SELECT MAX( n ) AS m, COUNT( * ) AS k FROM +c INTO @DATA(agg).
+WITH +c AS ( SELECT f, n FROM ztab ) SELECT MAX( n ) AS m FROM +c GROUP BY f INTO @DATA(m).
+  WRITE m.
+ENDWITH.`},
 ];
 
 structureType(cases, new Any());

@@ -16,15 +16,19 @@ function containsAggregation(children: TopChildren): boolean {
       continue;
     }
     if (child.get() instanceof Expressions.SQLAggregation) {
+      // a window function is no aggregation, but its arguments can be, "MAX( MAX( field ) ) OVER( )"
       if (child.findDirectExpression(Expressions.SQLOver) === undefined) {
         return true;
       }
-      continue;
     }
     if (child.get() instanceof Expressions.SQLSetOpGroup) {
       continue;
     }
     if (child.get() instanceof Expressions.SQLFrom) {
+      continue;
+    }
+    // only an aggregation in the list gives a single row
+    if (child.get() instanceof Expressions.SQLHaving || child.get() instanceof Expressions.SQLOrderBy) {
       continue;
     }
     if (containsAggregation(child.getChildren())) {
@@ -60,10 +64,7 @@ function scanForExprTypes(children: TopChildren, found: Set<ExpressionConstructo
   }
 }
 
-function isSelectLoop(node: StatementNode): boolean {
-  const selectExpr = node.findDirectExpression(Expressions.Select);
-  const top = selectExpr ? selectExpr.getChildren() : [];
-
+function isSelectLoop(top: TopChildren): boolean {
   if (top.some(c => c instanceof TokenNode && c.get().getStr().toUpperCase() === "SINGLE")) {
     return false;
   }
@@ -88,18 +89,13 @@ function isSelectLoop(node: StatementNode): boolean {
   return true;
 }
 
-function isWithLoop(node: StatementNode): boolean {
-  const selectExpr = node.findDirectExpression(Expressions.Select);
-  if (!selectExpr) { return true; }
-
-  const targets = [Expressions.SQLPackageSize, Expressions.SQLIntoTable] as const;
+function isWithLoop(top: TopChildren): boolean {
+  // the main query needs a target, a query without one stays incomplete
+  const targets = [Expressions.SQLIntoTable, Expressions.SQLIntoStructure, Expressions.SQLIntoList] as const;
   const found = new Set<ExpressionConstructor>();
-  scanForExprTypes(selectExpr.getChildren(), found, targets);
+  scanForExprTypes(top, found, targets);
 
-  if (found.has(Expressions.SQLPackageSize)) { return true; }
-  if (found.has(Expressions.SQLIntoTable)) { return false; }
-
-  return true;
+  return found.size === 0 || isSelectLoop(top);
 }
 
 export function reclassifySelect(
@@ -108,15 +104,16 @@ export function reclassifySelect(
   pragmas: readonly AbstractToken[],
 ): StatementNode {
   const children = [...node.getChildren()];
+  const top = node.findDirectExpression(Expressions.Select)?.getChildren() ?? [];
   if (stmt instanceof Statements.Select || stmt instanceof Statements.SelectLoop) {
-    const loop = isSelectLoop(node);
+    const loop = isSelectLoop(top);
     if (loop && stmt instanceof Statements.Select) {
       return new StatementNode(new Statements.SelectLoop(), node.getColon(), pragmas).setChildren(children);
     } else if (!loop && stmt instanceof Statements.SelectLoop) {
       return new StatementNode(new Statements.Select(), node.getColon(), pragmas).setChildren(children);
     }
   } else if (stmt instanceof Statements.With || stmt instanceof Statements.WithLoop) {
-    const loop = isWithLoop(node);
+    const loop = isWithLoop(top);
     if (loop && stmt instanceof Statements.With) {
       return new StatementNode(new Statements.WithLoop(), node.getColon(), pragmas).setChildren(children);
     } else if (!loop && stmt instanceof Statements.WithLoop) {

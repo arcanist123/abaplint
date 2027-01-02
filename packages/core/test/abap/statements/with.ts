@@ -240,3 +240,90 @@ statementType([
 statementExpectFail([
   `WITH +a AS ( SELECT matnr FROM mara ) SELECT +matnr FROM +a INTO TABLE @DATA(lt).`,
 ], "WITH, + prefix requires a qualified field");
+
+// the look at the main query must not see the common table expressions, and the other way round
+const commonTableExpressions = [
+  "+cte AS ( SELECT col, num FROM ztab )",
+  "+cte AS ( SELECT col, MAX( num ) AS num FROM ztab GROUP BY col )",
+  "+cte AS ( SELECT MAX( col ) AS col, MAX( num ) AS num FROM ztab )",
+  "+one AS ( SELECT col, num FROM ztab ), +cte AS ( SELECT col, num FROM +one UNION SELECT col, num FROM ztab )",
+];
+
+function withMainQueries(queries: readonly string[]): string[] {
+  return queries.flatMap(query => commonTableExpressions.map(cte => `WITH ${cte}\n  ${query}.`));
+}
+
+statementType(withMainQueries([
+  `SELECT SINGLE col, num FROM +cte INTO @DATA(row)`,
+  `SELECT SINGLE FROM +cte FIELDS col, num WHERE num > 1 INTO @DATA(row)`,
+  `SELECT SINGLE * FROM +cte INTO @DATA(row)`,
+  `SELECT SINGLE col, num FROM +cte INTO (@a, @b)`,
+  `SELECT SINGLE col, num FROM +cte INTO CORRESPONDING FIELDS OF @wa`,
+  `SELECT SINGLE col, num FROM +cte INTO NEW @DATA(ref)`,
+  `SELECT SINGLE (dyn) FROM +cte INTO @wa`,
+  `SELECT SINGLE col FROM (dyn) INTO @a`,
+  `SELECT SINGLE col, MAX( num ) AS m FROM +cte GROUP BY col INTO @DATA(row)`,
+  `SELECT COUNT( * ) FROM +cte INTO @DATA(count)`,
+  `SELECT COUNT(*) FROM +cte INTO @count`,
+  `SELECT COUNT( DISTINCT col ) FROM +cte INTO @DATA(count)`,
+  `SELECT COUNT( * ) FROM (dyn) INTO @DATA(count)`,
+  `SELECT FROM +cte FIELDS MAX( num ) AS m WHERE num > 1 INTO @DATA(m)`,
+  `SELECT MAX( num ) AS m, COUNT( * ) AS k FROM +cte INTO @DATA(agg)`,
+  `SELECT MAX( num ) AS m, COUNT( * ) AS k FROM +cte INTO (@a, @b)`,
+  `SELECT MAX( num ) AS m, COUNT( * ) AS k FROM +cte INTO (@DATA(a), @DATA(b))`,
+  `SELECT MAX( num ) AS m, COUNT( * ) AS k FROM +cte INTO NEW @DATA(ref)`,
+  `SELECT MAX( num ) AS num FROM +cte INTO CORRESPONDING FIELDS OF @wa`,
+  `SELECT DISTINCT MAX( num ) AS m FROM +cte INTO @DATA(m)`,
+  `SELECT MAX( num ) AS m FROM +cte INTO @DATA(m) UP TO 1 ROWS`,
+  `SELECT MAX( num ) AS m FROM +cte HAVING COUNT( * ) > 1 INTO @DATA(m)`,
+  `SELECT MAX( num ) + 1 AS m FROM +cte INTO @DATA(m)`,
+  `SELECT ( MAX( num ) + MIN( num ) ) * 2 AS m FROM +cte INTO @DATA(m)`,
+  `SELECT CAST( MAX( num ) AS CHAR( 11 ) ) AS m FROM +cte INTO @DATA(m)`,
+  `SELECT coalesce( MAX( num ), 0 ) AS m FROM +cte INTO @DATA(m)`,
+  `SELECT CASE WHEN MAX( num ) > 1 THEN 'A' ELSE 'B' END AS m FROM +cte INTO @DATA(m)`,
+  `SELECT SUM( CASE WHEN num > 1 THEN 1 ELSE 0 END ) AS m FROM +cte INTO @DATA(m)`,
+  `SELECT 'X' AS l, MAX( num ) AS m FROM +cte INTO @DATA(row)`,
+  `SELECT MAX( num ) AS m, @a AS l FROM +cte INTO @DATA(row)`,
+  `SELECT MAX( MAX( num ) ) OVER( ) AS m FROM +cte INTO @DATA(m)`,
+  `SELECT MAX( num ) AS m, COUNT( * ) OVER( ) AS k FROM +cte INTO @DATA(row)`,
+  `SELECT MAX( num ) AS m FROM +cte WHERE col IN ( SELECT col FROM ztab GROUP BY col ) INTO @DATA(m)`,
+  `SELECT MAX( num ) AS m FROM +cte WHERE col IN ( SELECT col FROM ztab UNION SELECT col FROM ztab ) INTO @DATA(m)`,
+  `SELECT MAX( x~num ) AS m FROM +cte AS x INNER JOIN ztab AS y ON x~col = y~col INTO @DATA(m)`,
+  `SELECT col, num FROM +cte APPENDING TABLE @tab`,
+  `SELECT MAX( num ) AS num FROM +cte APPENDING CORRESPONDING FIELDS OF TABLE @tab`,
+  `SELECT col, num FROM +cte INTO TABLE NEW @DATA(ref)`,
+  `SELECT MAX( num ) AS m FROM +cte UNION ALL SELECT MIN( num ) AS m FROM +cte INTO TABLE @DATA(tab)`,
+]), "WITH, main query without a loop", Statements.With);
+
+statementType(withMainQueries([
+  `SELECT col, num FROM +cte INTO @DATA(row)`,
+  `SELECT * FROM +cte INTO @DATA(row)`,
+  `SELECT DISTINCT col FROM +cte INTO @DATA(col)`,
+  `SELECT col FROM +cte ORDER BY col INTO @DATA(col)`,
+  `SELECT col, num FROM +cte INTO @DATA(row) UP TO 1 ROWS`,
+  `SELECT 'X' AS l FROM +cte INTO @DATA(l)`,
+  `SELECT 'X' AS l FROM +cte HAVING COUNT( * ) > 1 INTO @DATA(l)`,
+  `SELECT MAX( num ) AS m FROM +cte GROUP BY col INTO @DATA(m)`,
+  `SELECT col, MAX( num ) AS m FROM +cte GROUP BY col ORDER BY col INTO (@a, @b)`,
+  `SELECT col FROM +cte GROUP BY col HAVING COUNT( * ) > 1 INTO @DATA(col)`,
+  `SELECT MAX( num ) AS m FROM +cte GROUP BY (dyn) INTO @a`,
+  `SELECT MAX( num ) OVER( PARTITION BY col ) AS m FROM +cte INTO @DATA(m)`,
+  `SELECT MAX( num ) OVER( PARTITION BY col ) + 1 AS m, col FROM +cte INTO @DATA(row)`,
+  `SELECT ROW_NUMBER( ) OVER( ORDER BY col ) AS m FROM +cte INTO @DATA(m)`,
+  `SELECT MAX( MAX( num ) ) OVER( ) AS m FROM +cte GROUP BY col INTO @DATA(m)`,
+  `SELECT col FROM +cte WHERE num = ( SELECT MAX( num ) FROM +cte ) INTO @DATA(col)`,
+  `SELECT col FROM +cte WHERE EXISTS ( SELECT col FROM +cte GROUP BY col HAVING COUNT( * ) > 1 ) INTO @DATA(col)`,
+  `SELECT MAX( num ) AS m FROM +cte UNION SELECT MIN( num ) AS m FROM +cte INTO @DATA(m)`,
+  `SELECT col FROM +cte INTERSECT SELECT col FROM ztab INTO @DATA(col)`,
+  `SELECT MAX( num ) AS m FROM +cte EXCEPT SELECT MIN( num ) AS m FROM +cte INTO @DATA(m)`,
+  `SELECT (dyn) FROM +cte INTO @wa`,
+  `SELECT ('COUNT(*)') FROM +cte INTO @a`,
+  `SELECT MAX( num ) FROM +cte INTO TABLE @DATA(tab) PACKAGE SIZE 5`,
+  `SELECT col, num FROM +cte APPENDING TABLE @tab PACKAGE SIZE 5`,
+]), "WITH, main query with a loop", Statements.WithLoop);
+
+// not valid, there is no target
+statementType(withMainQueries([
+  "SELECT COUNT( * ) FROM +cte",
+  "SELECT SINGLE col FROM +cte",
+]), "WITH, main query without INTO", Statements.WithLoop);

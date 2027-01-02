@@ -17,6 +17,8 @@ const tests = [
   "STATICS lv_stat2 TYPE c LENGTH '1' & '2'.",
   "STATICS foo-bar TYPE i.",
   `STATICS t_set(100) OCCURS 0 WITH HEADER LINE.`,
+  `STATICS foo TYPE tt WITH HEADER LINE VALUE IS INITIAL.`,
+  `STATICS foo LIKE itab VALUE IS INITIAL WITH HEADER LINE.`,
 ];
 
 statementType(tests, "STATIC", Statements.Static);

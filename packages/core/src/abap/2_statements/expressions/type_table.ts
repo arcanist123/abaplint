@@ -49,8 +49,10 @@ export class TypeTable extends Expression {
     const derived = ver(Release.v770, seq("TABLE FOR", derivedTypes, opt(per(value, readOnly))),
                         {also: AlsoIn.OpenABAP});
 
-    const oldType = seq(opt("REF TO"), TypeName, alt(seq(occurs(), opt(header)), header));
-    const oldLike = seq(opt("REF TO"), FieldChain, alt(seq(occurs(), opt(header)), header));
+    // "VALUE IS INITIAL" alone is not part of the table type, and it is not possible together with OCCURS
+    const old = alt(seq(occurs(), opt(header)), seq(header, opt(value)), seq(value, header));
+    const oldType = seq(opt("REF TO"), TypeName, old);
+    const oldLike = seq(opt("REF TO"), FieldChain, old);
 
     const typeLine = seq("LINE OF", TypeName, occurs(), header);
 

@@ -2,7 +2,7 @@ import {ver, seq, optPrio, altPrio, Expression, plusPrio, starPrio, tok, AlsoIn}
 import {SQLSource, SQLFieldName, SQLAliasField, Dynamic, SQLIn, SQLCompareOperator, SQLFunction, SQLAggregation, SQLCase, Source, SimpleSource3, SQLPathForColumn, ConstantString, ConcatenatedConstant, Constant, Integer, SQLField, SQLTypedLiteral} from ".";
 import {Release} from "../../../version";
 import {IStatementRunnable} from "../statement_runnable";
-import {DashW, ParenLeftW, WAt, WDash, WDashW, WParenLeftW, WParenRightW, WPlusW} from "../../1_lexer/tokens";
+import {DashW, ParenLeftW, WAt, WDash, WDashW, WParenRightW, WPlusW} from "../../1_lexer/tokens";
 import {SQLSetOpGroup} from "./sql_set_op_group";
 import {buildSelectCore} from "./_select_core";
 import {SQLLikeRegexpr} from "./sql_like_regexpr";
@@ -59,7 +59,7 @@ export class SQLCompare extends Expression {
                                 seq(altPrio(SQLPathForColumn, source, minusOrParen, seq(tok(WDashW), at)), altPrio(chain, starPrio(next))));
     // outside of CASE a path on the right side needs a prefix like a column, "n = tab~\_assoc-n"
     const operandRight = this.inOn ? source : altPrio(new SQLPathForColumn(true), source);
-    const limit = this.inCase ? calculation : operandRight;
+    const limit = this.inCase ? calculation : altPrio(SQLFunction, operandRight);
     const between = seq("BETWEEN", limit, "AND", limit);
 
     // the left hand side can also concatenate with &&, the right hand side can not
@@ -75,11 +75,12 @@ export class SQLCompare extends Expression {
                         seq(altPrio(literal, SQLPathForColumn, SQLAliasField, SQLFieldName, Integer, at), starPrio(arithLeft)),
                         seq(parenCalculation, altPrio(plusPrio(concat), starPrio(nextLeft))),
                         seq(minusLeft, starPrio(nextLeft)));
-    // SQL expressions on the right side of a WHERE comparison, from 7.55, "param EQ ( CASE ... END )"
-    const parenCase = ver(Release.v755, seq(tok(WParenLeftW), SQLCase, tok(WParenRightW)), {also: AlsoIn.OpenABAP});
+    // SQL expressions on the right side of a WHERE comparison, from 7.55, "n = ( m + 1 )". No operator can follow the
+    // closing parenthesis, and BETWEEN, IN and LIKE do not take a parenthesis there
+    const parenRight = ver(Release.v755, parenCalculation, {also: AlsoIn.OpenABAP});
     const calculated = seq(source, optPrio(arith));
     const value = altPrio(SQLAggregation, SQLFunction, this.inOn ? calculated : altPrio(new SQLPathForColumn(true), calculated));
-    const right = this.inCase ? calculation : altPrio(SQLCase, parenCase, value);
+    const right = this.inCase ? calculation : altPrio(SQLCase, parenRight, value);
     const rhs = altPrio(seq(SQLCompareOperator, altPrio(sub, right)),
                         seq(optPrio("NOT"), altPrio(SQLIn, like, between)),
                         SQLLikeRegexpr,

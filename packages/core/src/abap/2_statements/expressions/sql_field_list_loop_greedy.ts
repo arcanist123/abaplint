@@ -1,18 +1,12 @@
-import {seq, ver, Expression, optPrio, opt, altPrio, plusPrio, tok, AlsoIn} from "../combi";
-import {SQLFieldName, Dynamic, SQLField, SQLAsName, Constant, SimpleFieldChain2} from ".";
-import {Release} from "../../../version";
+import {seq, Expression, altPrio} from "../combi";
+import {Dynamic, SQLField} from ".";
 import {IStatementRunnable} from "../statement_runnable";
-import {SQLPathForColumn} from "./sql_path_for_column";
-import {WAt} from "../../1_lexer/tokens";
+import {buildCommaFields} from "./_sql_comma_fields";
 
+// the SELECT list in a common table expression. WITH is always in the strict mode, so the commas are mandatory:
+// if they were optional, "@sy-uname" could also be the two fields "@sy" and "-uname"
 export class SQLFieldListLoopGreedy extends Expression {
   public getRunnable(): IStatementRunnable {
-    const comma = opt(ver(Release.v740sp05, ",", {also: AlsoIn.OpenABAP}));
-    const as = seq("AS", SQLAsName);
-    const abap = ver(Release.v740sp05, seq(tok(WAt), SimpleFieldChain2), {also: AlsoIn.OpenABAP});
-    const entry = seq(altPrio(SQLField, abap, SQLPathForColumn, SQLFieldName, Constant), optPrio(as), comma);
-    const fieldList = plusPrio(entry);
-
-    return altPrio("*", Dynamic, fieldList);
+    return altPrio("*", Dynamic, seq(SQLField, buildCommaFields()));
   }
 }

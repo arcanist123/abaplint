@@ -1,4 +1,4 @@
-import {seq, tok, plusPrio} from "../combi";
+import {seq, tok, plusPrio, optPrio} from "../combi";
 import {ComponentName, Field} from ".";
 import {TargetField} from "./target_field";
 import {Dash} from "../../1_lexer/tokens";
@@ -8,6 +8,6 @@ import {IStatementRunnable} from "../statement_runnable";
  * It is a TargetField, so searching for the TargetField of the InlineData finds the full name */
 export class InlineDataName extends TargetField {
   public getRunnable(): IStatementRunnable {
-    return seq(Field, plusPrio(seq(tok(Dash), ComponentName)));
+    return seq(Field, plusPrio(seq(tok(Dash), optPrio(ComponentName))));
   }
 }

@@ -5,7 +5,7 @@ import {IStructureComponent, ObjectReferenceType, StructureType, UnknownType, Vo
 import {AbstractType} from "../types/basic/_abstract_type";
 import {TypedIdentifier} from "../types/_typed_identifier";
 import {CurrentScope} from "./_current_scope";
-import {ChainStart, chainNames, findChainStart, hasComponents} from "./_dashed_variable";
+import {ChainStart, chainNames, findChainStart, hasComponents, indexBehindNames} from "./_dashed_variable";
 import {ScopeType} from "./_scope_type";
 import {removeEscape} from "../4_file_information/_identifier";
 
@@ -72,14 +72,14 @@ export function findLikeStart(children: readonly INode[], scope: CurrentScope): 
   const names = chainNames(children);
   if (isDefinition(scope)
       && outer.variable !== undefined
-      && hasComponents(outer.variable.getType(), names.slice((outer.next + 1) / 2))) {
+      && hasComponents(outer.variable.getType(), chainNames(children.slice(outer.next - 1)).slice(1))) {
     return outer;
   }
 
   for (let count = names.length - 1; count > 0; count--) {
     const variable = findOpenStructure(scope, "data", names.slice(0, count).join("-"), names.slice(count));
     if (variable) {
-      return {variable, next: count * 2 - 1, notInScope: true};
+      return {variable, next: indexBehindNames(children, count), notInScope: true};
     }
   }
   return outer;

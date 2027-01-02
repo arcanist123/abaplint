@@ -5,6 +5,7 @@ import {AnyType, DataType, UnknownType} from "../../types/basic";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {ReferenceType} from "../_reference";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
+import {definitionToken} from "../_dashed_variable";
 
 export class InlineFS {
   /** the row of a generic table is typed "any", a field symbol declared inline for it is typed "data",
@@ -14,9 +15,8 @@ export class InlineFS {
   }
 
   public static runSyntax(node: ExpressionNode, input: SyntaxInput, type: AbstractType | undefined): void {
-    const token = node.findFirstExpression(Expressions.TargetFieldSymbol)?.getFirstToken();
-
     const fs = node.findFirstExpression(Expressions.FieldSymbol);
+    const token = fs && definitionToken(fs);
     if (fs && fs.concatTokens().length > 30) {
       const message = "FIELD-SYMBOLS name too long, " + fs.concatTokens();
       input.issues.push(syntaxIssue(input, fs.getFirstToken(), message));

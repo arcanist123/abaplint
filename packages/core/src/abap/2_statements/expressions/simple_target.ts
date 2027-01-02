@@ -1,6 +1,6 @@
-import {seq, optPrio, tok, starPrio, altPrio, Expression} from "../combi";
+import {seq, optPrio, tok, starPrio, altPrio, stopBefore1, Expression} from "../combi";
 import {TargetField, TargetFieldSymbol, NewObject, Arrow, TableExpression, FieldAll, FieldOffset, FieldLength, ClassName, Cast, ComponentName, TableBody} from ".";
-import {InstanceArrow, StaticArrow, Dash} from "../../1_lexer/tokens";
+import {InstanceArrow, StaticArrow, Dash, DashW} from "../../1_lexer/tokens";
 import {IStatementRunnable} from "../statement_runnable";
 import {AttributeName} from "./attribute_name";
 import {Dereference} from "./dereference";
@@ -8,7 +8,7 @@ import {Dereference} from "./dereference";
 export class SimpleTarget extends Expression {
   public getRunnable(): IStatementRunnable {
     const attr = seq(tok(InstanceArrow), AttributeName);
-    const comp = seq(tok(Dash), ComponentName);
+    const comp = seq(tok(Dash), altPrio(ComponentName, stopBefore1("=")));
 
     const something = starPrio(altPrio(Dereference, attr, comp, TableExpression));
 
@@ -19,7 +19,7 @@ export class SimpleTarget extends Expression {
 
     const fields = seq(optPrio(FieldOffset), optPrio(FieldLength));
 
-    const optional = altPrio(TableBody, fields);
+    const optional = altPrio(tok(DashW), TableBody, fields);
 
     return seq(start, something, optional);
   }

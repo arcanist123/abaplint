@@ -39,24 +39,43 @@ export function findChainStart(children: readonly INode[], scope: CurrentScope):
         && hasComponents(simple.variable.getType(), names.slice(1))) {
       return simple;
     }
-    return {variable, next: count * 2 - 1};
+    return {variable, next: indexBehindNames(children, count)};
   }
 
   return simple;
 }
 
-/** the names separated by dashes at the start of the chain */
+/** the names separated by dashes at the start of the chain. A name is empty if nothing follows its dash, "a-" gives
+ * "a" and "", and "a--b" gives "a", "" and "b", so joining the first names gives the possible names of the variable */
 export function chainNames(children: readonly INode[]): string[] {
   const names: string[] = [removeEscape(children[0].getFirstToken().getStr())];
-  for (let i = 1; i + 1 < children.length && children[i].getFirstToken().getStr() === "-"; i += 2) {
-    const name = children[i + 1];
-    if (name instanceof ExpressionNode && !(name.get() instanceof Expressions.ComponentName)
-        || /^[\w/%$*~]+$/.test(name.getFirstToken().getStr()) === false) {
-      break;
+  let i = 1;
+  while (i < children.length && children[i].getFirstToken().getStr() === "-") {
+    if (isName(children[i + 1])) {
+      names.push(children[i + 1].getFirstToken().getStr());
+      i += 2;
+    } else {
+      names.push("");
+      i++;
     }
-    names.push(name.getFirstToken().getStr());
   }
   return names;
+}
+
+/** index of the first child behind the first "count" names of chainNames */
+export function indexBehindNames(children: readonly INode[], count: number): number {
+  let index = 1;
+  for (let i = 1; i < count; i++) {
+    index += isName(children[index + 1]) ? 2 : 1;
+  }
+  return index;
+}
+
+function isName(node: INode | undefined): boolean {
+  if (node === undefined || node instanceof ExpressionNode && !(node.get() instanceof Expressions.ComponentName)) {
+    return false;
+  }
+  return /^[\w/%$*~]+$/.test(node.getFirstToken().getStr());
 }
 
 export function hasComponents(type: AbstractType | undefined, names: readonly string[]): boolean {

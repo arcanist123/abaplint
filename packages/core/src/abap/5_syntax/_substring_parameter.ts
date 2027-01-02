@@ -6,6 +6,7 @@ import {AnyType, CGenericType, CharacterType, CLikeType, CSequenceType, DataType
 import {AbstractType} from "../types/basic/_abstract_type";
 import {IdentifierMeta} from "../types/_typed_identifier";
 import {characterLikeLength, characterStartLength} from "./_character_start";
+import {isConstantOperand} from "./_constant_operand";
 import {SyntaxInput} from "./_syntax_input";
 import {TypeUtils} from "./_type_utils";
 import {FieldChain} from "./expressions/field_chain";
@@ -47,6 +48,32 @@ export function findSubstring(node: ExpressionNode, input: SyntaxInput): Substri
   }
   const {length, whole} = extentOf(node, field, fieldLength, input);
   return whole ? undefined : {field, length};
+}
+
+/** true for a substring of a field of fixed length whose own length is only known at runtime, "txt+1(len)" or "txt+off", so it
+ * cannot be compared statically. The node is a Target, a FieldChain or a Source with nothing but a FieldChain. False for a part of a
+ * string or of a generically typed field, and behind a table expression: there the type decides, also with a variable length.
+ * False for a constant too, also if abaplint does not know its number, "txt+1(ref->two)".
+ * Call it in the scope of the statement, after the syntax of the node has run */
+export function hasRuntimeLength(node: ExpressionNode, input: SyntaxInput): boolean {
+  let chain: ExpressionNode | undefined = node;
+  if (node.get() instanceof Expressions.Source || node.get() instanceof Expressions.SimpleSource4) {
+    chain = node.getChildren().length === 1 ? node.findDirectExpression(Expressions.FieldChain) : undefined;
+  }
+  if (chain === undefined
+      || chain.findDirectExpression(Expressions.TableExpression) !== undefined
+      || hasGenericLength(chain, input)) {
+    return false;
+  }
+  const substring = findSubstring(chain, input);
+  if (substring === undefined || substring.length !== undefined || isGenericLength(substring.field)) {
+    return false;
+  }
+  // without a length, or with "*", the length depends on the offset
+  const length = chain.findDirectExpression(Expressions.FieldLength);
+  const decisive = length === undefined || FieldLength.isFull(length) ? chain.findDirectExpression(Expressions.FieldOffset) : length;
+  const field = decisive?.findDirectExpression(Expressions.SimpleFieldChain2);
+  return field !== undefined && isConstantOperand(field, input) === false;
 }
 
 /** true if the substring has the type and the length of the parameter, or fits its generic type */

@@ -15,6 +15,7 @@ import {referenceInto, referenceIntoTarget} from "../_reference_into";
 import {TypeUtils} from "../_type_utils";
 import {booleanFunction} from "../_boolean_function";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
+import {hasRuntimeLength} from "../_substring_parameter";
 import {checkFieldSymbolTyping} from "../_typing_check";
 
 export class InsertInternal implements StatementSyntax {
@@ -99,9 +100,13 @@ export class InsertInternal implements StatementSyntax {
       }
     }
 
-    if (initial === false) {
-      // INTO TABLE itab needs a compatible data object, INTO itab [INDEX idx] converts it to the row type
-      const byKey = node.findDirectTokenByText("TABLE") !== undefined;
+    // INTO TABLE itab needs a compatible data object, INTO itab [INDEX idx] converts it to the row type
+    const byKey = node.findDirectTokenByText("TABLE") !== undefined;
+    // INSERT txt+1(len) INTO TABLE itab, the types are not compared statically
+    const comparedAtRuntime = byKey === true && source !== undefined
+      && node.findDirectTokenByText("LINES") === undefined
+      && hasRuntimeLength(source, input);
+    if (initial === false && comparedAtRuntime === false) {
       let error = false;
       if (targetType instanceof TableType && targetType.isWithHeader() && sourceType instanceof TableType) {
         // LINES OF into a table with header line, compare the row types

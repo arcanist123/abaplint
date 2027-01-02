@@ -1,7 +1,9 @@
 import * as Expressions from "../2_statements/expressions";
 import {ExpressionNode} from "../nodes";
 import {InstanceArrow} from "../1_lexer/tokens";
-import {CharacterType, Integer8Type, IntegerType, NumericType, PackedType, StringType} from "../types/basic";
+import {CharacterType, Integer8Type, IntegerType, NumericType, ObjectReferenceType, PackedType, StringType,
+  StructureType} from "../types/basic";
+import {AbstractType} from "../types/basic/_abstract_type";
 import {ClassAttribute} from "../types/class_attribute";
 import {IdentifierMeta, TypedIdentifier} from "../types/_typed_identifier";
 import {ObjectOriented} from "./_object_oriented";
@@ -38,6 +40,43 @@ export function findConstant(field: ExpressionNode, input: SyntaxInput): TypedId
 
   const found = findChainStart(children, input.scope).variable;
   return found !== undefined && isConstant(found) ? found : undefined;
+}
+
+/** true if the "SimpleFieldChain2" is a constant or a component of one, also behind "->", "ref->two". Its number might not be
+ * known, see constantNumber. False for a variable and for a name that cannot be resolved */
+export function isConstantOperand(field: ExpressionNode, input: SyntaxInput): boolean {
+  const children = field.getChildren();
+  if (children.some(c => c.get() instanceof InstanceArrow) === false) {
+    return findConstant(field, input) !== undefined;
+  }
+
+  const oo = new ObjectOriented(input.scope);
+  let type: AbstractType | undefined;
+  let next: number;
+  if (children[0].get() instanceof Expressions.ClassName) {
+    const def = input.scope.findObjectDefinition(children[0].concatTokens());
+    type = oo.searchAttributeName(def, children[2]?.concatTokens())?.getType();
+    next = 3;
+  } else {
+    const start = findChainStart(children, input.scope);
+    type = start.variable?.getType();
+    next = start.next;
+  }
+
+  // the chain is pairs of "->" or "-" and a name
+  for (; next + 1 < children.length; next += 2) {
+    const name = children[next + 1].concatTokens();
+    if (children[next].get() instanceof InstanceArrow && type instanceof ObjectReferenceType) {
+      const def = input.scope.findObjectDefinition(type.getIdentifierName());
+      if (oo.searchConstantName(def, name) !== undefined) {
+        return true;
+      }
+      type = oo.searchAttributeName(def, name)?.getType();
+    } else {
+      type = type instanceof StructureType ? type.getComponentByName(name) : undefined;
+    }
+  }
+  return false;
 }
 
 /** The number a constant, or a component of a structured one, stands for. Undefined for a variable,

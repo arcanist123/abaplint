@@ -221,6 +221,8 @@ export class Normal implements IStructure {
                sta(Statements.ModifyEntities),
                sta(Statements.ReadEntities),
                sta(Statements.RollbackEntities),
+               sta(Statements.Input),
+               sta(Statements.VerificationMessage),
                sta(Statements.Module), // todo, should be dynpro specific
                sta(Statements.Field), // todo, should be dynpro specific
 

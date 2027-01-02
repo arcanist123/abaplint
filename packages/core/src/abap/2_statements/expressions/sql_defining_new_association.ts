@@ -14,7 +14,7 @@ export class SQLDefiningNewAssociation extends Expression {
     return ver(Release.v751, seq(
       "JOIN",
       joinTag,
-      optPrio(SQLPathJoinType),
+      optPrio(new SQLPathJoinType(true)),
       target,
       "AS",
       SQLAsName,

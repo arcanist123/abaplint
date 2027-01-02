@@ -13,5 +13,8 @@ export class WithLoop implements StatementSyntax {
     for (const s of node.findAllExpressions(Expressions.Select)) {
       Select.runSyntax(s, input);
     }
+    for (const a of node.findAllExpressions(Expressions.SQLCTEAssociations)) {
+      SQLHostVariables.runSyntax(a, input);
+    }
   }
 }

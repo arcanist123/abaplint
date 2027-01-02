@@ -117,7 +117,9 @@ export class ReadTable implements StatementSyntax {
     const fromSource = node.findExpressionAfterToken("FROM");
     if (fromSource) {
       const fromType = Source.runSyntax(fromSource, input);
-      if (new TypeUtils(input.scope).isAssignable(fromType, rowType) === false) {
+      // the work area is not converted, a literal with a text symbol does not fit a structure
+      const textIntoStructure = TypeUtils.isTextSymbol(fromType) && rowType instanceof StructureType && rowType.containsVoid() === false;
+      if (textIntoStructure || new TypeUtils(input.scope).isAssignable(fromType, rowType) === false) {
         const message = "READ TABLE, FROM must be compatible";
         input.issues.push(syntaxIssue(input, fromSource.getFirstToken(), message));
         return;

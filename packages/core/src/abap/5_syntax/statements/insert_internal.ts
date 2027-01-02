@@ -8,7 +8,7 @@ import {Target} from "../expressions/target";
 import {FSTarget} from "../expressions/fstarget";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {AnyType, CGenericType, CharacterType, DataType, Integer8Type, IntegerType,
-  StringType, TableAccessType, TableType, UnknownType, VoidType} from "../../types/basic";
+  StringType, StructureType, TableAccessType, TableType, UnknownType, VoidType} from "../../types/basic";
 import {StatementSyntax} from "../_statement_syntax";
 import {checkDynamicKeyNames} from "../_using_key";
 import {referenceInto, referenceIntoTarget} from "../_reference_into";
@@ -180,7 +180,10 @@ export class InsertInternal implements StatementSyntax {
       return false;
     }
 
-    if (sourceType instanceof IntegerType && targetType instanceof Integer8Type) {
+    if (TypeUtils.isTextSymbol(sourceType) && targetType instanceof StructureType) {
+      // an assignment converts the text, see TypeUtils.structureFitsField
+      return targetType.containsVoid() === false;
+    } else if (sourceType instanceof IntegerType && targetType instanceof Integer8Type) {
       return true;
     } else if (source?.getChildren().length === 1
         && new TypeUtils(input.scope).isPackedConstant(sourceType)
@@ -196,10 +199,11 @@ export class InsertInternal implements StatementSyntax {
       // a character-like data object into a table with a numeric row type
       return true;
     }
-    // a character literal of different length than the row type
+    // a character literal of different length than the row type, the length of a text symbol is not known
     return sourceType instanceof CharacterType
       && targetType instanceof CharacterType
       && sourceType.getAbstractTypeData()?.derivedFromConstant === true
+      && TypeUtils.isTextSymbol(sourceType) === false
       && sourceType.getLength() !== targetType.getLength();
   }
 

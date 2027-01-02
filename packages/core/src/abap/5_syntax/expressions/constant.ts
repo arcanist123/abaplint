@@ -1,7 +1,7 @@
 import {ExpressionNode} from "../../nodes";
 import {CharacterType, IntegerType, PackedType, StringType} from "../../types/basic";
 import {AbstractType} from "../../types/basic/_abstract_type";
-import {Integer} from "../../2_statements/expressions";
+import {Integer, TextElementString} from "../../2_statements/expressions";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {StringToken} from "../../1_lexer/tokens";
 
@@ -19,7 +19,8 @@ export class Constant {
     if (first.startsWith("'")) {
       // the literal '' holds one blank
       const len = Math.max(this.literalLength(node), 1);
-      return new CharacterType(len, {derivedFromConstant: true});
+      const textSymbol = node.findFirstExpression(TextElementString) !== undefined;
+      return new CharacterType(len, textSymbol ? {derivedFromConstant: true, textSymbol} : {derivedFromConstant: true});
     } else if (first.startsWith("`")) {
       return StringType.get({derivedFromConstant: true});
     } else {

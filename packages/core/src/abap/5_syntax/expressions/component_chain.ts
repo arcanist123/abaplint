@@ -8,6 +8,7 @@ import {ReferenceType} from "../_reference";
 import {CheckSyntaxKey, SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {AttributeName} from "./attribute_name";
 import {ComponentName} from "./component_name";
+import {removeEscape} from "../../4_file_information/_identifier";
 
 export class ComponentChain {
   public static runSyntax(context: AbstractType | undefined, node: ExpressionNode,
@@ -24,7 +25,7 @@ export class ComponentChain {
       }
 
       const child = children[i];
-      if (i === 0 && child.concatTokens().toUpperCase() === "TABLE_LINE") {
+      if (i === 0 && removeEscape(child.concatTokens()).toUpperCase() === "TABLE_LINE") {
         continue;
       } else if (child.get() instanceof Expressions.Dereference) {
         if (!(context instanceof DataReference)) {
@@ -57,7 +58,7 @@ export class ComponentChain {
           }
         }
       } else if (child.get() instanceof Expressions.ComponentName) {
-        const name = child.concatTokens();
+        const name = removeEscape(child.concatTokens());
 
         if (context instanceof DataReference) {
           context = context.getType();

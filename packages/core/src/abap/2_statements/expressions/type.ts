@@ -7,7 +7,7 @@ export class Type extends Expression {
   public getRunnable(): IStatementRunnable {
 
     const indicatorSpec = altPrio(ver(Release.v784, "AS BITFIELD"), seq("TYPE", TypeName));
-    const indicators = seq("WITH INDICATORS", ComponentName, optPrio(indicatorSpec));
+    const indicators = seq("WITH INDICATORS", new ComponentName(true), optPrio(indicatorSpec));
 
     const typeType = seq(TypeName, optPrio(Default));
 

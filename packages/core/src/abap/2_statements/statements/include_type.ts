@@ -8,7 +8,7 @@ export class IncludeType implements IStatement {
   public getMatcher(): IStatementRunnable {
     const tas = seq("AS", Expressions.Field);
 
-    const renaming = seq("RENAMING WITH SUFFIX", Expressions.ComponentName);
+    const renaming = seq("RENAMING WITH SUFFIX", new Expressions.ComponentName(true));
 
     const ret = seq("INCLUDE",
                     altPrio(seq("TYPE", Expressions.TypeName),

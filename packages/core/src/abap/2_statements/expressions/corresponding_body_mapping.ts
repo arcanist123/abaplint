@@ -8,10 +8,11 @@ export class CorrespondingBodyMapping extends Expression {
   public getRunnable(): IStatementRunnable {
     // "t1 = DEFAULT val" and "t1 = s1 DEFAULT val", from 7.58
     const dflt = ver(Release.v758, seq("DEFAULT", Source), {also: AlsoIn.OpenABAP});
-    const single = seq(ComponentName, "=", altPrio(dflt, seq(ComponentChain, optPrio(dflt))));
+    const target = new ComponentName(true);
+    const single = seq(target, "=", altPrio(dflt, seq(ComponentChain, optPrio(dflt))));
 
     // "t1 = s1 DISCARDING DUPLICATES" for tabular components, not together with DEFAULT
-    const discarding = seq(ComponentName, "=", ComponentChain, ver(Release.v751, "DISCARDING DUPLICATES", {also: AlsoIn.OpenABAP}));
+    const discarding = seq(target, "=", ComponentChain, ver(Release.v751, "DISCARDING DUPLICATES", {also: AlsoIn.OpenABAP}));
 
     const except = seq("EXCEPT", alt(plus(Field), "*"));
 
@@ -19,7 +20,7 @@ export class CorrespondingBodyMapping extends Expression {
     // is expected, and DEFAULT is not possible
     const nested = seq(
       tok(WParenLeftW),
-      altPrio(discarding, seq(ComponentName, "=", ComponentChain)),
+      altPrio(discarding, seq(target, "=", ComponentChain)),
       altPrio(seq(CorrespondingBodyMapping, optPrio(except)), except),
       tok(WParenRightW));
 

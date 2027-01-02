@@ -12,7 +12,7 @@ export class CorrespondingBody extends Expression {
     const exactDeep = alt(seq("EXACT", optPrio("DEEP")), seq("DEEP", optPrio("EXACT")));
 
     // a key component of the lookup table, can be a component of a nested structure, "s-a"
-    const keyComponent = seq(ComponentName, starPrio(seq(tok(Dash), ComponentName)));
+    const keyComponent = seq(new ComponentName(true), starPrio(seq(tok(Dash), ComponentName)));
 
     // lookup table, "itab FROM lookup_tab USING [KEY key_name] s1 = t1 s2 = t2 ..."
     const lookup = seq("FROM", Source, "USING",

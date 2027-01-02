@@ -5,6 +5,7 @@ import {ITableKey, StringType, StructureType, TableAccessType, TableType, Unknow
 import {Release, releaseAtLeast} from "../../version";
 import {SyntaxInput, syntaxIssue} from "./_syntax_input";
 import {isOptimizableForSortedKey} from "./_key_compare";
+import {removeEscape} from "../4_file_information/_identifier";
 
 /** Checks the static WHERE condition of a statement with USING KEY, returns the error message.
  *  https://github.com/abap2xlsx/abap2xlsx/issues/1341 */
@@ -16,7 +17,7 @@ export function checkSecondaryKeyWhere(node: StatementNode, cond: ExpressionNode
   if (keyName === undefined || keyName.get() instanceof Expressions.Dynamic) {
     return undefined;
   }
-  const name = keyName.getFirstToken().getStr().toUpperCase();
+  const name = removeEscape(keyName.getFirstToken().getStr()).toUpperCase();
   if (name === "PRIMARY_KEY" || name === tableType.getOptions().primaryKey?.alias?.toUpperCase()) {
     return undefined;
   }
@@ -28,7 +29,7 @@ export function checkSecondaryKeyWhere(node: StatementNode, cond: ExpressionNode
 
   const key: ITableKey | undefined = tableType.findSecondaryKey(name);
   if (key === undefined) {
-    return "Key " + keyName.concatTokens() + " not found in table type";
+    return "Key " + removeEscape(keyName.concatTokens()) + " not found in table type";
   }
 
   for (const operator of ["OR", "EQUIV"]) {
@@ -50,7 +51,7 @@ export function checkSecondaryKeyWhere(node: StatementNode, cond: ExpressionNode
   }
 
   if (!releaseAtLeast(input.scope.getRelease(), Release.v740sp02)) {
-    const compares = cond.findAllExpressionsRecursive(Expressions.ComponentCompare).map(c => c.concatTokens().toUpperCase());
+    const compares = cond.findAllExpressionsRecursive(Expressions.ComponentCompare).map(c => removeEscape(c.concatTokens()).toUpperCase());
     for (const keyField of key.keyFields) {
       if (compares.find(c => c === keyField.toUpperCase() + " IS INITIAL") !== undefined) {
         return statement + ", key check with IS INITIAL cannot optimized before 7.40 SP02";
@@ -108,7 +109,7 @@ export function checkWhereStringOffset(cond: ExpressionNode, rowType: AbstractTy
     let type: AbstractType | undefined = rowType;
     for (const child of chain.getChildren()) {
       if (child.get() instanceof Expressions.ComponentName) {
-        const name = child.concatTokens();
+        const name = removeEscape(child.concatTokens());
         if (name.toUpperCase() !== "TABLE_LINE") {
           type = type instanceof StructureType ? type.getComponentByName(name) : undefined;
         }

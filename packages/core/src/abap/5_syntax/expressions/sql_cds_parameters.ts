@@ -8,6 +8,7 @@ import {ReferenceType} from "../_reference";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {DatabaseTableSource} from "./database_table";
 import {FieldChain} from "./field_chain";
+import {removeEscape} from "../../4_file_information/_identifier";
 
 export class SQLCDSParameters {
 
@@ -19,13 +20,13 @@ export class SQLCDSParameters {
     if (dbtab === undefined) {
       return;
     }
-    const name = dbtab.concatTokens();
+    const name = removeEscape(dbtab.concatTokens());
     const declared = findEntityParameters(found, name);
     if (declared === undefined) {
       return;
     }
     const fields = from.findDirectExpression(Expressions.SQLCDSParameters)?.findDirectExpressions(Expressions.Field) || [];
-    const match = matchParameters(declared, fields.map(f => ({node: f, name: f.concatTokens()})));
+    const match = matchParameters(declared, fields.map(f => ({node: f, name: removeEscape(f.concatTokens())})));
 
     // like the ABAP syntax check, only the first problem is reported
     const finding = this.checkSupplied(match.supplied, name, declared) || this.checkMissing(match.missing, name, dbtab);

@@ -7,6 +7,7 @@ import {ComponentChain} from "./component_chain";
 import {Dynamic} from "./dynamic";
 import {Source} from "./source";
 import {StructureType} from "../../types/basic/structure_type";
+import {removeEscape} from "../../4_file_information/_identifier";
 
 export class ComponentCompareSimple {
 
@@ -46,7 +47,7 @@ export class ComponentCompareSimple {
   private static isTableLineSubstring(node: ExpressionNode): boolean {
     const names = node.findDirectExpressions(Expressions.ComponentName);
     return names.length === 1
-      && names[0].concatTokens().toUpperCase() === "TABLE_LINE"
+      && removeEscape(names[0].concatTokens()).toUpperCase() === "TABLE_LINE"
       && (node.findDirectExpression(Expressions.FieldOffset) !== undefined
         || node.findDirectExpression(Expressions.FieldLength) !== undefined);
   }

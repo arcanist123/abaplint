@@ -9,7 +9,7 @@ export class ComponentChainSimple extends Expression {
       Dereference,
       seq(ArrowOrDash, ComponentName)));
 
-    const ret = seq(ComponentName, chain, optPrio(FieldOffset), optPrio(FieldLength));
+    const ret = seq(new ComponentName(true), chain, optPrio(FieldOffset), optPrio(FieldLength));
 
     return ret;
   }

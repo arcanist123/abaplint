@@ -10,6 +10,7 @@ import {Dynamic} from "./dynamic";
 import {Source} from "./source";
 import {SQLIn} from "./sql_in";
 import {SQLSource} from "./sql_source";
+import {removeEscape} from "../../4_file_information/_identifier";
 
 export class SQLCompare {
 
@@ -43,7 +44,7 @@ export class SQLCompare {
       SQLIn.runSyntax(sqlin, input);
     }
 
-    const fieldName = node.findDirectExpression(Expressions.SQLFieldName)?.concatTokens().toUpperCase();
+    const fieldName = removeEscape(node.findDirectExpression(Expressions.SQLFieldName)?.concatTokens() ?? "").toUpperCase();
     if (fieldName && sourceType && token) {
 // check compatibility for rule sql_value_conversion
       const targetType = this.findType(fieldName, tables, input.scope);

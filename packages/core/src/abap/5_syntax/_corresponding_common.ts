@@ -2,6 +2,7 @@ import {ExpressionNode, TokenNode} from "../nodes";
 import {AbstractType} from "../types/basic/_abstract_type";
 import {StructureType, UnknownType, VoidType} from "../types/basic";
 import {ComponentName} from "./expressions/component_name";
+import {removeEscape} from "../4_file_information/_identifier";
 
 type RowComponent = {type: AbstractType, last: number} | "unknown" | undefined;
 type Node = ExpressionNode | TokenNode;
@@ -15,12 +16,12 @@ export function resolveRowComponent(type: AbstractType | undefined, children: re
     return "unknown";
   }
 
-  const component = type instanceof StructureType ? type.getComponentByName(children[index].concatTokens()) : undefined;
+  const component = type instanceof StructureType ? type.getComponentByName(removeEscape(children[index].concatTokens())) : undefined;
   return component === undefined ? undefined : {type: component, last: index};
 }
 
 export function isTableLine(node: Node): boolean {
-  return node.concatTokens().toUpperCase() === "TABLE_LINE";
+  return removeEscape(node.concatTokens()).toUpperCase() === "TABLE_LINE";
 }
 
 export function isKnown(type: AbstractType | undefined): boolean {

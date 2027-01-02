@@ -110,7 +110,7 @@ export class LoopGroupBy {
           dynamic = true;
           continue;
         }
-        fields.push({name: name.concatTokens(), type: type ?? VoidType.get("GroupKey")});
+        fields.push({name: removeEscape(name.concatTokens()), type: type ?? VoidType.get("GroupKey")});
       } else {
         // GROUP SIZE and GROUP INDEX
         const groupToken = c.findDirectTokenByText("GROUP");
@@ -121,7 +121,7 @@ export class LoopGroupBy {
         }
         const name = c.findDirectExpression(Expressions.ComponentName);
         if (name) {
-          fields.push({name: name.concatTokens(), type: IntegerType.get()});
+          fields.push({name: removeEscape(name.concatTokens()), type: IntegerType.get()});
         }
       }
     }

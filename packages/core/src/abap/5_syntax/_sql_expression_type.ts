@@ -1,5 +1,6 @@
 import * as Expressions from "../2_statements/expressions";
 import {ExpressionNode, TokenNode} from "../nodes";
+import {removeEscape} from "../4_file_information/_identifier";
 import {CharacterType, DateType, DecFloat16Type, DecFloat34Type, DecFloatType, FloatType, HexType, Integer8Type, IntegerType,
   NumericType, PackedType, StringType, TimeType, UTCLongType, XStringType} from "../types/basic";
 import {AbstractType} from "../types/basic/_abstract_type";
@@ -103,7 +104,7 @@ export class SQLExpressionType {
     }
     const type = node.get();
     if (type instanceof Expressions.SQLFieldName || type instanceof Expressions.SQLAliasField) {
-      return this.lookup(node.concatTokens().toUpperCase());
+      return this.lookup(removeEscape(node.concatTokens()).toUpperCase());
     } else if (type instanceof Expressions.Constant) {
       return this.constantType(node);
     } else if (type instanceof Expressions.SimpleSource3) {

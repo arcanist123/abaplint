@@ -114,10 +114,10 @@ export class CorrespondingMapping {
       return false;
     }
 
-    const component = target instanceof StructureType ? target.getComponentByName(rule.target.concatTokens()) : undefined;
+    const component = target instanceof StructureType ? target.getComponentByName(removeEscape(rule.target.concatTokens())) : undefined;
     for (const [node, type] of [[rule.target, component], [rule.source, found]] as const) {
       if (isKnown(type) && !(type instanceof StructureType) && !(type instanceof TableType)) {
-        return this.report(node, `"${node.concatTokens()}" is not a structure or an internal table`);
+        return this.report(node, `"${removeEscape(node.concatTokens())}" is not a structure or an internal table`);
       }
     }
     return this.checkLevel(rule.nested, rowOf(found), rowOf(component));
@@ -125,7 +125,7 @@ export class CorrespondingMapping {
 
   /** the type of the right side of a rule, "s1", "s-a" or "s1+1(2)", undefined if not known */
   private sourceType(chain: ExpressionNode, row: AbstractType | undefined): AbstractType | "reported" | undefined {
-    const name = `component "${chain.concatTokens()}" not found in the source`;
+    const name = `component "${removeEscape(chain.concatTokens())}" not found in the source`;
     const children = chain.getChildren();
 
     if (children.length === 1 && isTableLine(chain) && isKnown(row) && row?.isGeneric() === false) {

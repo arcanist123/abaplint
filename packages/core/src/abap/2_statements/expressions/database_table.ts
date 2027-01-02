@@ -13,8 +13,8 @@ export class DatabaseTable extends Expression {
 
   public getRunnable(): IStatementRunnable {
     if (this.noDynamic) {
-      return altPrio(verNotLang(LanguageVersion.KeyUser, Dynamic), reg(/^\*?(\/\w+\/)?\w+$/));
+      return altPrio(verNotLang(LanguageVersion.KeyUser, Dynamic), reg(/^!?\*?(\/\w+\/)?\w+$/));
     }
-    return altPrio(Dynamic, reg(/^\*?(\/\w+\/)?\w+$/));
+    return altPrio(Dynamic, reg(/^!?\*?(\/\w+\/)?\w+$/));
   }
 }

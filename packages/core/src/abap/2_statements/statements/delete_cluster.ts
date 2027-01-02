@@ -13,7 +13,7 @@ export class DeleteCluster implements IStatement {
     const ret = seq("DELETE FROM DATABASE",
                     NamespaceSimpleName,
                     tok(ParenLeft),
-                    SimpleName,
+                    new SimpleName(false),
                     tok(ParenRightW),
                     opt(client),
                     "ID",

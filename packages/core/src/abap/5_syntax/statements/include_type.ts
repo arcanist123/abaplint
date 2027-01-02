@@ -53,7 +53,7 @@ export class IncludeType {
       return VoidType.get(CheckSyntaxKey);
     }
 
-    const suffix = node.findExpressionAfterToken("SUFFIX")?.concatTokens();
+    const suffix = removeEscape(node.findExpressionAfterToken("SUFFIX")?.concatTokens() ?? "");
     if (suffix && ityp instanceof StructureType) {
       const components: IStructureComponent[] = [];
       for (const c of ityp.getComponents()) {

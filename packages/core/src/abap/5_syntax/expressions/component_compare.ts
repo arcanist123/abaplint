@@ -8,6 +8,7 @@ import {checkOperandParentheses} from "../_parenthesized_operand";
 import {ComponentChain} from "./component_chain";
 import {ComponentName} from "./component_name";
 import {Source} from "./source";
+import {removeEscape} from "../../4_file_information/_identifier";
 
 export type ComponentCompareTypes = {
   fieldType: AbstractType | undefined,
@@ -42,7 +43,7 @@ export class ComponentCompare {
       const first = fieldChain?.getFirstChild();
       if (rightType && fieldChain && first) {
         sourceType = rightType;
-        if (first.concatTokens().toUpperCase() !== "TABLE_LINE") {
+        if (removeEscape(first.concatTokens()).toUpperCase() !== "TABLE_LINE") {
           sourceType = ComponentName.runSyntax(sourceType, first, input);
         }
         sourceType = ComponentChain.runSyntax(sourceType, fieldChain, input);

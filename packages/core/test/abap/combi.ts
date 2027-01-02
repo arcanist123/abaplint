@@ -108,6 +108,10 @@ const tests = [
   {n: "oprio2", c: optPrio(str("B")),                  t: "A",              e: false, len: 1},
   {n: "oprio3", c: seq(str("B"), optPrio(str("A"))),   t: "B A",            e: true, len: 1},
   {n: "oprio4", c: seq(str("B"), optPrio(str("A"))),   t: "B B",            e: false, len: 1},
+  {n: "altOpt1", c: seq(str("A"), alt(starPrio(str("B")), starPrio(str("C")))), t: "A",              e: true, len: 1},
+  {n: "altOpt2", c: seq(str("A"), alt(starPrio(str("B")), starPrio(str("C")))), t: "A B",            e: true, len: 2},
+  {n: "altOpt3", c: seq(str("A"), alt(starPrio(str("B")), starPrio(str("C")))), t: "A C",            e: true, len: 2},
+  {n: "altOpt4", c: seq(str("A"), alt(str("B"), optPrio(str("C")), optPrio(str("D")))), t: "A B",    e: true, len: 2},
   {n: "foo1", c: alt(seq(str("A"), str("A")), seq(str("A"), str("B"))),   t: "A A",            e: true, len: 1},
 ];
 

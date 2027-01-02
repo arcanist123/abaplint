@@ -20,11 +20,9 @@ describe("Test expression, SQLSetOp", () => {
         ["Select", {}, [
           ["Identifier", {text: "SELECT"}, []],
           ["SQLFieldList", {}, [
-            ["SQLFieldList", {}, [
-              ["SQLField", {}, [
-                ["SQLFieldName", {}, [
-                  ["Identifier", {text: "zcol"}, []],
-                ]],
+            ["SQLField", {}, [
+              ["SQLFieldName", {}, [
+                ["Identifier", {text: "zcol"}, []],
               ]],
             ]],
           ]],
@@ -42,11 +40,9 @@ describe("Test expression, SQLSetOp", () => {
             ["Identifier", {text: "UNION"}, []],
             ["Identifier", {text: "SELECT"}, []],
             ["SQLFieldList", {}, [
-              ["SQLFieldList", {}, [
-                ["SQLField", {}, [
-                  ["SQLFieldName", {}, [
-                    ["Identifier", {text: "zcol"}, []],
-                  ]],
+              ["SQLField", {}, [
+                ["SQLFieldName", {}, [
+                  ["Identifier", {text: "zcol"}, []],
                 ]],
               ]],
             ]],
@@ -94,11 +90,9 @@ describe("Test expression, SQLSetOp", () => {
         ["Select", {}, [
           ["Identifier", {text: "SELECT"}, []],
           ["SQLFieldList", {}, [
-            ["SQLFieldList", {}, [
-              ["SQLField", {}, [
-                ["SQLFieldName", {}, [
-                  ["Identifier", {text: "zcol"}, []],
-                ]],
+            ["SQLField", {}, [
+              ["SQLFieldName", {}, [
+                ["Identifier", {text: "zcol"}, []],
               ]],
             ]],
           ]],
@@ -117,11 +111,9 @@ describe("Test expression, SQLSetOp", () => {
             ["Identifier", {text: "ALL"}, []],
             ["Identifier", {text: "SELECT"}, []],
             ["SQLFieldList", {}, [
-              ["SQLFieldList", {}, [
-                ["SQLField", {}, [
-                  ["SQLFieldName", {}, [
-                    ["Identifier", {text: "zcol"}, []],
-                  ]],
+              ["SQLField", {}, [
+                ["SQLFieldName", {}, [
+                  ["Identifier", {text: "zcol"}, []],
                 ]],
               ]],
             ]],
@@ -169,11 +161,9 @@ describe("Test expression, SQLSetOp", () => {
         ["Select", {}, [
           ["Identifier", {text: "SELECT"}, []],
           ["SQLFieldList", {}, [
-            ["SQLFieldList", {}, [
-              ["SQLField", {}, [
-                ["SQLFieldName", {}, [
-                  ["Identifier", {text: "zcol"}, []],
-                ]],
+            ["SQLField", {}, [
+              ["SQLFieldName", {}, [
+                ["Identifier", {text: "zcol"}, []],
               ]],
             ]],
           ]],
@@ -191,11 +181,9 @@ describe("Test expression, SQLSetOp", () => {
             ["Identifier", {text: "INTERSECT"}, []],
             ["Identifier", {text: "SELECT"}, []],
             ["SQLFieldList", {}, [
-              ["SQLFieldList", {}, [
-                ["SQLField", {}, [
-                  ["SQLFieldName", {}, [
-                    ["Identifier", {text: "zcol"}, []],
-                  ]],
+              ["SQLField", {}, [
+                ["SQLFieldName", {}, [
+                  ["Identifier", {text: "zcol"}, []],
                 ]],
               ]],
             ]],
@@ -243,11 +231,9 @@ describe("Test expression, SQLSetOp", () => {
         ["Select", {}, [
           ["Identifier", {text: "SELECT"}, []],
           ["SQLFieldList", {}, [
-            ["SQLFieldList", {}, [
-              ["SQLField", {}, [
-                ["SQLFieldName", {}, [
-                  ["Identifier", {text: "zcol"}, []],
-                ]],
+            ["SQLField", {}, [
+              ["SQLFieldName", {}, [
+                ["Identifier", {text: "zcol"}, []],
               ]],
             ]],
           ]],
@@ -265,11 +251,9 @@ describe("Test expression, SQLSetOp", () => {
             ["Identifier", {text: "EXCEPT"}, []],
             ["Identifier", {text: "SELECT"}, []],
             ["SQLFieldList", {}, [
-              ["SQLFieldList", {}, [
-                ["SQLField", {}, [
-                  ["SQLFieldName", {}, [
-                    ["Identifier", {text: "zcol"}, []],
-                  ]],
+              ["SQLField", {}, [
+                ["SQLFieldName", {}, [
+                  ["Identifier", {text: "zcol"}, []],
                 ]],
               ]],
             ]],
@@ -317,11 +301,9 @@ describe("Test expression, SQLSetOp", () => {
         ["Select", {}, [
           ["Identifier", {text: "SELECT"}, []],
           ["SQLFieldList", {}, [
-            ["SQLFieldList", {}, [
-              ["SQLField", {}, [
-                ["SQLFieldName", {}, [
-                  ["Identifier", {text: "zcol"}, []],
-                ]],
+            ["SQLField", {}, [
+              ["SQLFieldName", {}, [
+                ["Identifier", {text: "zcol"}, []],
               ]],
             ]],
           ]],
@@ -340,11 +322,9 @@ describe("Test expression, SQLSetOp", () => {
             ["Identifier", {text: "ALL"}, []],
             ["Identifier", {text: "SELECT"}, []],
             ["SQLFieldList", {}, [
-              ["SQLFieldList", {}, [
-                ["SQLField", {}, [
-                  ["SQLFieldName", {}, [
-                    ["Identifier", {text: "zcol"}, []],
-                  ]],
+              ["SQLField", {}, [
+                ["SQLFieldName", {}, [
+                  ["Identifier", {text: "zcol"}, []],
                 ]],
               ]],
             ]],
@@ -363,11 +343,9 @@ describe("Test expression, SQLSetOp", () => {
             ["Identifier", {text: "UNION"}, []],
             ["Identifier", {text: "SELECT"}, []],
             ["SQLFieldList", {}, [
-              ["SQLFieldList", {}, [
-                ["SQLField", {}, [
-                  ["SQLFieldName", {}, [
-                    ["Identifier", {text: "zcol"}, []],
-                  ]],
+              ["SQLField", {}, [
+                ["SQLFieldName", {}, [
+                  ["Identifier", {text: "zcol"}, []],
                 ]],
               ]],
             ]],
@@ -415,11 +393,9 @@ describe("Test expression, SQLSetOp", () => {
         ["Select", {}, [
           ["Identifier", {text: "SELECT"}, []],
           ["SQLFieldList", {}, [
-            ["SQLFieldList", {}, [
-              ["SQLField", {}, [
-                ["SQLFieldName", {}, [
-                  ["Identifier", {text: "zcol"}, []],
-                ]],
+            ["SQLField", {}, [
+              ["SQLFieldName", {}, [
+                ["Identifier", {text: "zcol"}, []],
               ]],
             ]],
           ]],
@@ -439,11 +415,9 @@ describe("Test expression, SQLSetOp", () => {
               ["WParenLeftW", {text: "("}, []],
               ["Identifier", {text: "SELECT"}, []],
               ["SQLFieldList", {}, [
-                ["SQLFieldList", {}, [
-                  ["SQLField", {}, [
-                    ["SQLFieldName", {}, [
-                      ["Identifier", {text: "zcol"}, []],
-                    ]],
+                ["SQLField", {}, [
+                  ["SQLFieldName", {}, [
+                    ["Identifier", {text: "zcol"}, []],
                   ]],
                 ]],
               ]],
@@ -461,11 +435,9 @@ describe("Test expression, SQLSetOp", () => {
                 ["Identifier", {text: "UNION"}, []],
                 ["Identifier", {text: "SELECT"}, []],
                 ["SQLFieldList", {}, [
-                  ["SQLFieldList", {}, [
-                    ["SQLField", {}, [
-                      ["SQLFieldName", {}, [
-                        ["Identifier", {text: "zcol"}, []],
-                      ]],
+                  ["SQLField", {}, [
+                    ["SQLFieldName", {}, [
+                      ["Identifier", {text: "zcol"}, []],
                     ]],
                   ]],
                 ]],
@@ -487,11 +459,9 @@ describe("Test expression, SQLSetOp", () => {
             ["Identifier", {text: "UNION"}, []],
             ["Identifier", {text: "SELECT"}, []],
             ["SQLFieldList", {}, [
-              ["SQLFieldList", {}, [
-                ["SQLField", {}, [
-                  ["SQLFieldName", {}, [
-                    ["Identifier", {text: "zcol"}, []],
-                  ]],
+              ["SQLField", {}, [
+                ["SQLFieldName", {}, [
+                  ["Identifier", {text: "zcol"}, []],
                 ]],
               ]],
             ]],

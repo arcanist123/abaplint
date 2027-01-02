@@ -718,11 +718,7 @@ export class Select {
 
   /** the columns of the field list, empty if there is none */
   public static findFields(node: ExpressionNode): FieldList {
-    let expr = node.findFirstExpression(Expressions.SQLFieldList);
-    // a single field can be wrapped in a nested SQLFieldList
-    while (expr && expr.getChildren().length === 1 && expr.getFirstChild()?.get() instanceof Expressions.SQLFieldList) {
-      expr = expr.getFirstChild() as ExpressionNode;
-    }
+    const expr = node.findFirstExpression(Expressions.SQLFieldList);
     const ret: FieldList = [];
     // "a,( b ) AS name", without a blank behind the comma the alias name is not part of the field
     const columns = [Expressions.SQLField, Expressions.SQLFieldName, Expressions.Constant, Expressions.SQLAggregation,

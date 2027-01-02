@@ -12,8 +12,6 @@ export class TypeTableKey extends Expression {
 
     const components = plusPrio(seq(stopBefore1("WITH", "INITIAL", "WITHOUT"), stopBefore("READ", "-"), stopBefore("VALUE", "IS"), FieldSub));
 
-    const further = seq(alt("WITHOUT", "WITH"), "FURTHER SECONDARY KEYS");
-
     const alias = seq("ALIAS", Field);
 
     const key = seq("WITH",
@@ -22,8 +20,7 @@ export class TypeTableKey extends Expression {
                             seq(opt(alt("SORTED", "HASHED")),
                                 "KEY",
                                 altPrio(seq(Field, opt(alias), "COMPONENTS", components),
-                                        components))),
-                    optPrio(further));
+                                        components))));
 
     return key;
   }

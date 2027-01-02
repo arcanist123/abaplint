@@ -60,7 +60,13 @@ export class TypeTable {
     this.checkNoAddition(node, "ONLY", "READ-ONLY", statement, input);
   }
 
-  private static checkNoAddition(node: StatementNode, keyword: string, addition: string, statement: string, input: SyntaxInput): void {
+  /** "WITH FURTHER SECONDARY KEYS" and "WITHOUT FURTHER SECONDARY KEYS" are about generic types, they are only for TYPES */
+  public static checkNoFurtherKeys(node: ExpressionNode | StatementNode, statement: string, input: SyntaxInput): void {
+    this.checkNoAddition(node, "FURTHER", "FURTHER SECONDARY KEYS", statement, input);
+  }
+
+  private static checkNoAddition(node: ExpressionNode | StatementNode, keyword: string, addition: string,
+                                 statement: string, input: SyntaxInput): void {
     const type = node.findDirectExpression(Expressions.TypeTable) ?? node.findDirectExpression(Expressions.TypeStructure);
     const token = type?.findDirectTokenByText(keyword);
     if (token) {

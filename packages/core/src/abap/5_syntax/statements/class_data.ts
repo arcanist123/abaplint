@@ -2,6 +2,7 @@ import * as Expressions from "../../2_statements/expressions";
 import {StatementNode} from "../../nodes";
 import {IdentifierMeta, TypedIdentifier} from "../../types/_typed_identifier";
 import {DataDefinition} from "../expressions/data_definition";
+import {TypeTable} from "../expressions/type_table";
 import {UnknownType} from "../../types/basic/unknown_type";
 import {SyntaxInput} from "../_syntax_input";
 import {voidIfGeneric, withStandardKey} from "../_generic_definition";
@@ -11,6 +12,7 @@ export class ClassData {
   public runSyntax(node: StatementNode, input: SyntaxInput): TypedIdentifier | undefined {
     const dd = node.findFirstExpression(Expressions.DataDefinition);
     if (dd) {
+      TypeTable.checkNoFurtherKeys(dd, "CLASS-DATA", input);
       const found = DataDefinition.runSyntax(dd, input);
       if (found === undefined) {
         return undefined;

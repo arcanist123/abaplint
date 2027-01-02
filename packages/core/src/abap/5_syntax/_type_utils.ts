@@ -970,6 +970,10 @@ export class TypeUtils {
           return this.isSecondaryKeysCompatible(source, target)
             && this.isAssignableStrict(source.getRowType(), target.getRowType());
         }
+        if ((source.getOptions().furtherKeys !== undefined || target.getOptions().furtherKeys !== undefined)
+            && this.isSecondaryKeysCompatible(source, target) === false) {
+          return false;
+        }
         const sourceKeyType = source.getOptions().keyType;
         const targetKeyType = target.getOptions().keyType;
         if (this.isPossiblyEmptyKey(source) && this.isPossiblyEmptyKey(target)) {
@@ -1124,19 +1128,24 @@ export class TypeUtils {
       || type instanceof XStringType;
   }
 
-  // the source needs all secondary keys of the generic target type, it can have more of them
+  // the source needs all secondary keys of the target type, it can have more of them unless the target type is
+  // WITHOUT FURTHER SECONDARY KEYS
   private isSecondaryKeysCompatible(source: TableType, target: TableType): boolean {
     for (const targetKey of target.getOptions().secondary || []) {
       const sourceKey = source.getOptions().secondary?.find(k => k.name.toUpperCase() === targetKey.name.toUpperCase());
       if (sourceKey === undefined) {
-        if (this.isWithoutPrimaryKey(source) || source.isGeneric()) {
-          // the table behind a generic type can have further secondary keys
+        if (source.getOptions().furtherKeys ?? (this.isWithoutPrimaryKey(source) || source.isGeneric())) {
+          // the table behind the type can have further secondary keys
           continue;
         }
         return false;
       } else if (this.isSameKey(sourceKey, targetKey) === false) {
         return false;
       }
+    }
+    if (target.getOptions().furtherKeys === false) {
+      const names = new Set((target.getOptions().secondary || []).map(k => k.name.toUpperCase()));
+      return (source.getOptions().secondary || []).every(k => names.has(k.name.toUpperCase()));
     }
     return true;
   }

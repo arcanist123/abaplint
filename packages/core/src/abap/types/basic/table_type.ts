@@ -30,6 +30,9 @@ export type ITableOptions = {
   secondary?: ITableKey[],
   /** from "INITIAL SIZE n", undefined if not given */
   initialSize?: number,
+  /** from "WITH FURTHER SECONDARY KEYS" and "WITHOUT FURTHER SECONDARY KEYS": does a table with more secondary keys fit
+   * the type? Undefined if it is not given, then it depends on the primary key */
+  furtherKeys?: boolean,
 };
 
 export class TableType extends AbstractType {

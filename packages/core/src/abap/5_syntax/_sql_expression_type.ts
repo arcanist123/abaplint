@@ -17,6 +17,8 @@ export type SQLNode = ExpressionNode | TokenNode;
 type SQLOperand = {node: ExpressionNode, host: boolean};
 
 const operatorTokens = new Set(["+", "-", "*", "/", "&&"]);
+// with integers the result of these ABAP operators is of type i, the one of "**" is a floating point number
+const integerOperators = new Set(["+", "-", "*", "/", "DIV", "MOD"]);
 // functions with a result of type INT4
 const integerFunctions = new Set(["LENGTH", "INSTR", "LOCATE", "DATS_IS_VALID", "DATS_DAYS_BETWEEN"]);
 // types without a length, the common type of operands that all have the same one
@@ -122,14 +124,56 @@ export class SQLExpressionType {
     return undefined;
   }
 
-  /** "@var" or "@( var )", the type of an ABAP expression in the parentheses is not inferred */
+  /** "@var", "@( var )" or "@( expression )" */
   private hostType(node: ExpressionNode): AbstractType | undefined {
     const single = node.getChildren().length === 1 ? node.getFirstChild() : undefined;
     const chain = [node, single].find(n => n?.get() instanceof Expressions.SimpleFieldChain2
       || n?.get() instanceof Expressions.FieldChain);
-    if (!(chain instanceof ExpressionNode)) {
-      return undefined;
+    if (chain instanceof ExpressionNode) {
+      return this.chainType(chain);
     }
+    return node.get() instanceof Expressions.Source ? this.hostExpressionType(node) : undefined;
+  }
+
+  /** the type of an ABAP expression, for literals, string templates, "&&" and calculations with integers */
+  private hostExpressionType(source: ExpressionNode): AbstractType | undefined {
+    const operands: ExpressionNode[] = [];
+    // also holds the tokens of everything that is not known here, like CONV
+    const operators: string[] = [];
+    const collect = (nodes: readonly SQLNode[]) => {
+      for (const node of nodes) {
+        const str = node.concatTokens().toUpperCase();
+        if (node instanceof ExpressionNode && node.get() instanceof Expressions.Source) {
+          collect(node.getChildren());
+        } else if (node instanceof ExpressionNode && !(node.get() instanceof Expressions.ArithOperator)) {
+          operands.push(node);
+        } else if (str !== "(" && str !== ")") {
+          operators.push(str);
+        }
+      }
+    };
+    collect(source.getChildren());
+
+    if (operators.length === 0) {
+      return operands.length === 1 ? this.hostOperandType(operands[0]) : undefined;
+    } else if (operators.every(o => o === "&&")) {
+      return StringType.get();
+    }
+    return operators.every(o => integerOperators.has(o)) && operands.every(o => this.hostOperandType(o) instanceof IntegerType)
+      ? IntegerType.get() : undefined;
+  }
+
+  private hostOperandType(node: ExpressionNode): AbstractType | undefined {
+    const type = node.get();
+    if (type instanceof Expressions.StringTemplate) {
+      return StringType.get();
+    } else if (type instanceof Expressions.Constant) {
+      return this.constantType(node);
+    }
+    return type instanceof Expressions.FieldChain ? this.chainType(node) : undefined;
+  }
+
+  private chainType(chain: ExpressionNode): AbstractType | undefined {
     // only resolve the type here, errors for the host variable are not reported by this lookup
     const issues: Issue[] = [];
     const type = FieldChain.runSyntax(chain, {...this.input, issues});

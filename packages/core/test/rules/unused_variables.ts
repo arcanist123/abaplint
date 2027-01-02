@@ -2035,8 +2035,7 @@ WRITE p_amount.`;
 DATA: BEGIN OF ls_struc, comp TYPE c LENGTH 4, END OF ls_struc.
 DATA lv_text TYPE c LENGTH 20.
 FIELD-SYMBOLS <ls_struc> STRUCTURE ls_struc DEFAULT lv_text.
-WRITE <ls_struc>-comp.
-WRITE ls_struc-comp.`;
+WRITE <ls_struc>-comp.`;
     const issues = await runSingle(abap);
     expect(issues.length).to.equal(0);
   });

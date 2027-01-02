@@ -3,13 +3,14 @@ import {ExpressionNode, StatementNode} from "../../nodes";
 import {IdentifierMeta, TypedIdentifier} from "../../types/_typed_identifier";
 import {BasicTypes} from "../basic_types";
 import {Source} from "../expressions/source";
+import {findChainStart} from "../_dashed_variable";
 import {UnknownType} from "../../types/basic/unknown_type";
 import {StatementSyntax} from "../_statement_syntax";
-import {SyntaxInput, syntaxIssue} from "../_syntax_input";
+import {CheckSyntaxKey, SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {TypeTable} from "../expressions/type_table";
 import {voidIfGeneric} from "../_generic_definition";
 import {AnyType, CGenericType, CharacterType, DataReference, DataType, HexType, NGenericType, NumericType, PackedType,
-  PGenericType, VoidType, XGenericType} from "../../types/basic";
+  PGenericType, StructureType, VoidType, XGenericType} from "../../types/basic";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {Identifier as TokenIdentifier} from "../../1_lexer/tokens";
 import {removeEscape} from "../../4_file_information/_identifier";
@@ -41,9 +42,12 @@ export class FieldSymbol implements StatementSyntax {
       return;
     }
 
-    const defaultObject = node.findDirectExpression(Expressions.SimpleSource3);
-    if (defaultObject) {
-      FieldSymbol.checkDefault(defaultObject, input);
+    const structure = node.findDirectExpression(Expressions.FieldChain);
+    if (structure) {
+      const type = FieldSymbol.structureType(structure, input);
+      FieldSymbol.checkDefault(node.findDirectExpression(Expressions.SimpleSource3), input);
+      input.scope.addIdentifier(new TypedIdentifier(fsname, input.filename, type, [IdentifierMeta.FieldSymbolStructure]));
+      return;
     }
 
     const bfound = new BasicTypes(input).parseType(node);
@@ -60,6 +64,27 @@ export class FieldSymbol implements StatementSyntax {
     }
 
     input.scope.addIdentifier(new TypedIdentifier(fsname, input.filename, new UnknownType("Fieldsymbol, fallback")));
+  }
+
+  /** STRUCTURE s: the same type as for "LIKE s", s is a data object of the program or a structure of the dictionary */
+  private static structureType(chain: ExpressionNode, input: SyntaxInput): AbstractType {
+    const isName = chain.getChildren().every(c => c.get() instanceof Expressions.SourceField
+      || c.get() instanceof Expressions.ComponentName
+      || c.concatTokens() === "-");
+    const basicTypes = new BasicTypes(input);
+    // todo, the name of a type of the program, or of something that is not a structure, is expected to be an error
+    const type = (isName && findChainStart(chain.getChildren(), input.scope).variable === undefined
+      ? basicTypes.resolveTypeName(chain)
+      : basicTypes.resolveLikeName(chain))
+      ?? new UnknownType("Fieldsymbol, fallback");
+
+    const isStructure = (type instanceof StructureType || type instanceof VoidType || type instanceof UnknownType)
+      && chain.findDirectExpressionsMulti([Expressions.TableExpression, Expressions.FieldOffset, Expressions.FieldLength]).length === 0;
+    if (isStructure === false && isName === false) {
+      const message = `FIELD-SYMBOLS, "${chain.concatTokens()}" is not possible behind STRUCTURE`;
+      input.issues.push(syntaxIssue(input, chain.getFirstToken(), message));
+    }
+    return isStructure ? type : VoidType.get(CheckSyntaxKey);
   }
 
   /** DEFAULT dobj: any data object, also a character literal, a substring or what a reference points to, but no number,

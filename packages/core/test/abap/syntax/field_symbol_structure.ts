@@ -1,5 +1,5 @@
 import {expect} from "chai";
-import {runProgram} from "./_syntax_utils";
+import {runMulti, runProgram} from "./_syntax_utils";
 
 const setup = `
 TYPES: BEGIN OF ty_s, k TYPE c LENGTH 4, m TYPE c LENGTH 4, END OF ty_s.
@@ -74,4 +74,88 @@ declare f s a-s.
       expect(messages(`FIELD-SYMBOLS <f> STRUCTURE s DEFAULT ${dobj}.`)).to.deep.equal([message]);
     });
   }
+});
+
+describe("syntax, FIELD-SYMBOLS STRUCTURE, the type of the field symbol", () => {
+  for (const structure of ["s", "a-s", "a-u-t", "d-e", "<g>", "<h>-s", "head", "ref->*", "obj->is", "lcl=>cs", "!s"]) {
+    it("STRUCTURE " + structure, () => {
+      const declaration = `FIELD-SYMBOLS <f> STRUCTURE ${structure} DEFAULT c.\n`;
+      expect(messages(declaration + "<f>-k = 'A'.")).to.deep.equal([]);
+      expect(messages(declaration + "<f>-nope = 'A'.")).to.deep.equal([`Component "nope" not found in structure`]);
+    });
+  }
+
+  it("the data object is used, not a type with the same name", () => {
+    expect(messages(`TYPES: BEGIN OF both, other TYPE c LENGTH 4, END OF both.
+DATA both TYPE ty_s.
+FIELD-SYMBOLS <f> STRUCTURE both DEFAULT c.
+<f>-k = 'A'.`)).to.deep.equal([]);
+  });
+
+  for (const structure of ["c(8)", "s(4)", "<g>-k", "ref->k", "head[]", "tab[ 1 ]"]) {
+    it("error, STRUCTURE " + structure, () => {
+      expect(messages(`FIELD-SYMBOLS <f> STRUCTURE ${structure} DEFAULT c.`)).to.deep.equal([
+        `FIELD-SYMBOLS, "${structure}" is not possible behind STRUCTURE`]);
+    });
+  }
+
+  it("a structure of the dictionary, ASSIGN of a longer character field", () => {
+    const tabl = `<?xml version="1.0" encoding="utf-8"?>
+<abapGit version="v1.0.0" serializer="LCL_OBJECT_TABL" serializer_version="v1.0.0">
+ <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+  <asx:values>
+   <DD02V><TABNAME>ZTAB</TABNAME><DDLANGUAGE>E</DDLANGUAGE><TABCLASS>INTTAB</TABCLASS></DD02V>
+   <DD03P_TABLE>
+    <DD03P><FIELDNAME>K</FIELDNAME><INTTYPE>C</INTTYPE><INTLEN>000020</INTLEN><DATATYPE>CHAR</DATATYPE><LENG>000010</LENG></DD03P>
+   </DD03P_TABLE>
+  </asx:values>
+ </asx:abap>
+</abapGit>`;
+    const find = (abap: string) => runMulti([
+      {filename: "ztab.tabl.xml", contents: tabl},
+      {filename: "zfoobar.prog.abap", contents: `DATA c TYPE c LENGTH 200.
+FIELD-SYMBOLS <f> STRUCTURE ztab DEFAULT c.
+` + abap}]).map(i => i.getMessage());
+    expect(find("ASSIGN c TO <f>.\nWRITE <f>-k.")).to.deep.equal([]);
+    expect(find("WRITE <f>-nope.")).to.deep.equal([`Component "nope" not found in structure`]);
+  });
+});
+
+describe("syntax, FIELD-SYMBOLS STRUCTURE, ASSIGN casts to the structure", () => {
+  const text = "FIELD-SYMBOLS <f> STRUCTURE s DEFAULT s.\n";
+  const mixed = "FIELD-SYMBOLS <f> STRUCTURE mixed DEFAULT mixed.\n";
+
+  for (const source of ["s", "c", "num", "text", "head", "<any>", "<g>", "ref->*", "c+2(8)"]) {
+    it("ok, character-like structure, " + source, () => {
+      expect(messages(text + `ASSIGN ${source} TO <f>.`)).to.deep.equal([]);
+    });
+  }
+
+  for (const source of ["long", "int", "hex", "texts[ 1 ]"]) {
+    it("error, character-like structure, " + source, () => {
+      expect(messages(text + `ASSIGN ${source} TO <f>.`).join()).to.contain("of field symbol \"<f>\"");
+    });
+  }
+
+  for (const source of ["mixed", "long", "<any>"]) {
+    it("ok, structure with a number, " + source, () => {
+      expect(messages(mixed + `ASSIGN ${source} TO <f>.`)).to.deep.equal([]);
+    });
+  }
+
+  for (const source of ["c", "num", "text", "hex"]) {
+    it("error, structure with a number, " + source, () => {
+      expect(messages(mixed + `ASSIGN ${source} TO <f>.`).join()).to.contain("of field symbol \"<f>\"");
+    });
+  }
+
+  it("ASSIGNING does not cast, the row has to fit", () => {
+    expect(messages(text + "READ TABLE tab ASSIGNING <f> INDEX 1.")).to.deep.equal([]);
+    expect(messages(text + "READ TABLE texts ASSIGNING <f> INDEX 1.").join()).to.contain("of field symbol \"<f>\"");
+  });
+
+  it("LIKE the field symbol is a normal typing, ASSIGN does not cast", () => {
+    expect(messages(text + "FIELD-SYMBOLS <k> LIKE <f>.\nASSIGN s TO <k>.")).to.deep.equal([]);
+    expect(messages(text + "FIELD-SYMBOLS <k> LIKE <f>.\nASSIGN c TO <k>.").join()).to.contain("of field symbol \"<k>\"");
+  });
 });

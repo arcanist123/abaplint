@@ -13,6 +13,7 @@ import {checkDatabaseFields} from "../expressions/_check_database_fields";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {DatabaseTableSource} from "../expressions/database_table";
 import {checkDatabaseWorkArea} from "../expressions/_check_database_work_area";
+import {removeEscape} from "../../4_file_information/_identifier";
 
 export class UpdateDatabase implements StatementSyntax {
   public runSyntax(node: StatementNode, input: SyntaxInput): void {
@@ -34,7 +35,7 @@ export class UpdateDatabase implements StatementSyntax {
     const tokenName = tableName?.getFirstToken();
     if (tableName && tokenName) {
       // todo, this also finds structures, it should only find transparent tables
-      const found = input.scope.getDDIC().lookupTable(tokenName.getStr());
+      const found = input.scope.getDDIC().lookupTable(removeEscape(tokenName.getStr()));
       if (found instanceof StructureType) {
         input.scope.push(ScopeType.OpenSQL, "UPDATE", tokenName.getStart(), input.filename);
         for (const field of found.getComponents()) {

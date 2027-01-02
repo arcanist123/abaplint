@@ -8,6 +8,7 @@ import {RenamerHelper} from "./renamer_helper";
 import {IObject} from "../_iobject";
 import {LSPUtils} from "../../lsp/_lsp_utils";
 import {ABAPObject} from "../_abap_object";
+import {removeEscape} from "../../abap/4_file_information/_identifier";
 
 export class RenameProgram implements ObjectRenamer {
   private readonly reg: IRegistry;
@@ -56,7 +57,7 @@ export class RenameProgram implements ObjectRenamer {
                 s.get() instanceof Statements.Submit ||
                 s.get() instanceof Statements.Perform) {
               for (const exp of s.findAllExpressions(Expressions.IncludeName)) {
-                if (exp && exp.getFirstToken().getStr().toUpperCase() === oldName.toUpperCase()) {
+                if (exp && removeEscape(exp.getFirstToken().getStr()).toUpperCase() === oldName.toUpperCase()) {
                   includeEdits.push(TextEdit.replace(LSPUtils.tokenToRange(exp.getFirstToken()), newName.toLowerCase()));
                 }
               }

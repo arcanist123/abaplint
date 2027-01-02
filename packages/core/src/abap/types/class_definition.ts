@@ -345,7 +345,7 @@ export class ClassDefinition extends Identifier implements IClassDefinition {
     const helper = new ObjectOriented(input.scope);
     for (const list of [Expressions.AbstractMethods, Expressions.FinalMethods]) {
       for (const m of node.findDirectExpression(list)?.findDirectExpressions(Expressions.MethodName) || []) {
-        const name = m.concatTokens();
+        const name = removeEscape(m.concatTokens());
         if (helper.searchMethodName(intf, name).method !== undefined) {
           continue;
         } else if (helper.findInterfaces(intf).some(i => input.scope.findInterfaceDefinition(i.name) === undefined)) {
@@ -487,7 +487,7 @@ export class ClassDefinition extends Identifier implements IClassDefinition {
       if (token === undefined) {
         throw new Error("ClassDefinition, unable to find interface token");
       }
-      const name = token.getStr().toUpperCase();
+      const name = removeEscape(token.getStr()).toUpperCase();
       this.implementing.push({name, partial});
 
       const intf = input.scope.findInterfaceDefinition(name);

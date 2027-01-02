@@ -7,6 +7,7 @@ import {BasicTypes} from "../5_syntax/basic_types";
 import {IInterfaceDefinition} from "./_interface_definition";
 import {ClassAttribute} from "./class_attribute";
 import {ClassConstant} from "./class_constant";
+import {removeEscape} from "../4_file_information/_identifier";
 
 /** "INTERFACES lif DATA VALUES attr = constant", adds the references and reports names that cannot be used.
  * To be called when the components declared before the statement are known, as only those can be the start value */
@@ -16,19 +17,20 @@ export function checkDataValues(node: StatementNode, input: SyntaxInput): void {
     return;
   }
 
-  const interfaceName = node.findDirectExpression(Expressions.InterfaceName)!.concatTokens();
+  const interfaceName = removeEscape(node.findDirectExpression(Expressions.InterfaceName)!.concatTokens());
   // undefined if it is void, or unknown, which is reported elsewhere
   const intf = input.scope.findInterfaceDefinition(interfaceName);
 
   const seen = new Set<ClassAttribute | ClassConstant | string>();
   for (const value of values) {
     const name = value.findDirectExpression(Expressions.AttributeName)!;
+    const attributeName = removeEscape(name.concatTokens());
     const attribute = intf ? findAttribute(name, intf, input) : undefined;
 
     // an attribute can have more than one name, via the aliases of the interface
-    const key = attribute ?? name.concatTokens().toUpperCase();
+    const key = attribute ?? attributeName.toUpperCase();
     if (seen.has(key)) {
-      input.issues.push(syntaxIssue(input, name.getFirstToken(), `DATA VALUES, more than one value for "${name.concatTokens()}"`));
+      input.issues.push(syntaxIssue(input, name.getFirstToken(), `DATA VALUES, more than one value for "${attributeName}"`));
     }
     seen.add(key);
 
@@ -44,7 +46,7 @@ export function checkDataValues(node: StatementNode, input: SyntaxInput): void {
 function findAttribute(name: ExpressionNode, intf: IInterfaceDefinition, input: SyntaxInput): ClassAttribute | ClassConstant | undefined {
   const helper = new ObjectOriented(input.scope);
   const token = name.getFirstToken();
-  const text = name.concatTokens();
+  const text = removeEscape(name.concatTokens());
 
   const found = helper.searchAttributeOrConstant(intf, text);
   if (found === undefined) {

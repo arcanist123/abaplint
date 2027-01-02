@@ -308,11 +308,13 @@ export class RenamerHelper {
         continue;
       }
       seen.add(key);
+      // the escape character "!" is not a part of the name
+      const col = r.getStart().getCol() - 1 + (r.getToken().getStr().startsWith("!") ? 1 : 0);
       const range = Range.create(
         r.getStart().getRow() - 1,
-        r.getStart().getCol() - 1,
+        col,
         r.getStart().getRow() - 1,
-        r.getStart().getCol() - 1 + oldName.length);
+        col + oldName.length);
       changes.push(
         TextDocumentEdit.create({uri: r.getFilename(), version: 1}, [TextEdit.replace(range, newName.toLowerCase())]));
     }

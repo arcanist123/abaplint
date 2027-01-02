@@ -7,6 +7,7 @@ import {ABAPObject} from "../_abap_object";
 import {ObjectRenamer} from "./_object_renamer";
 import {IObject} from "../_iobject";
 import {LSPUtils} from "../../lsp/_lsp_utils";
+import {removeEscape} from "../../abap/4_file_information/_identifier";
 
 /** The names a function group gives its programs, for a group ZFOO or /NS/FOO:
  *  the group itself (FUNCTION-POOL zfoo), the main program SAPLZFOO and the includes
@@ -117,7 +118,7 @@ export class RenameFunctionGroup implements ObjectRenamer {
           }
           for (const exp of s.findAllExpressions(Expressions.IncludeName)) {
             const token = exp.getFirstToken();
-            const mapped = names.map(token.getStr());
+            const mapped = names.map(removeEscape(token.getStr()));
             if (mapped !== undefined) {
               edits.push(TextEdit.replace(LSPUtils.tokenToRange(token), mapped.toLowerCase()));
             }

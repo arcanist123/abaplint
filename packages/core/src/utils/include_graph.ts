@@ -10,6 +10,7 @@ import {IIncludeGraph} from "./_include_graph";
 import {IRegistry} from "../_iregistry";
 import {ABAPObject} from "../objects/_abap_object";
 import {Severity} from "../severity";
+import {removeEscape} from "../abap/4_file_information/_identifier";
 
 // todo, add configurable error for multiple use includes
 
@@ -175,7 +176,7 @@ export class IncludeGraph implements IIncludeGraph {
             if (iexp === undefined) {
               throw new Error("unexpected Include node");
             }
-            const name = iexp.getFirstToken().getStr().toUpperCase();
+            const name = removeEscape(iexp.getFirstToken().getStr()).toUpperCase();
             if (name.match(FMXXINCLUDE)) { // function module XX includes, possibily namespaced
               continue;
             }

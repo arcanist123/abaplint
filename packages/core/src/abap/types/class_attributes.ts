@@ -114,7 +114,7 @@ export class Attributes implements IAttributes {
     const cdef = node.findDirectStructure(Structures.ClassDefinition);
     if (cdef) {
       for (const i of cdef.findAllStatements(Statements.InterfaceDef)) {
-        const name = i.findFirstExpression(Expressions.InterfaceName)?.getFirstToken().getStr();
+        const name = removeEscape(i.findFirstExpression(Expressions.InterfaceName)?.getFirstToken().getStr() ?? "");
         if (name) {
           this.declaredInterfaces.push(name.toUpperCase());
         }
@@ -128,7 +128,7 @@ export class Attributes implements IAttributes {
     const idef = node.findDirectStructure(Structures.Interface);
     if (idef) {
       for (const i of idef.findAllStatements(Statements.InterfaceDef)) {
-        const name = i.findFirstExpression(Expressions.InterfaceName)?.getFirstToken().getStr();
+        const name = removeEscape(i.findFirstExpression(Expressions.InterfaceName)?.getFirstToken().getStr() ?? "");
         if (name) {
           this.declaredInterfaces.push(name.toUpperCase());
         }

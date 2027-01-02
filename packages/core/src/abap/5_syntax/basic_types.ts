@@ -7,7 +7,7 @@ import {AbstractType} from "../types/basic/_abstract_type";
 import {ScopeType} from "./_scope_type";
 import {ObjectOriented} from "./_object_oriented";
 import {ClassConstant} from "../types/class_constant";
-import {constantNumber, findConstant, isConstant} from "./_constant_operand";
+import {componentNumber, findConstant, isConstant} from "./_constant_operand";
 import {findLikeStart, findOpenStructure, isDefinitionOf} from "./_open_structure";
 import {constantComponent, definitionToken, findChainStart} from "./_dashed_variable";
 import {Identifier as TokenIdentifier} from "../1_lexer/tokens/identifier";
@@ -1514,6 +1514,10 @@ export class BasicTypes {
       return 0;
     }
 
+    if (this.lastArrow(chain.getChildren()) >= 0) {
+      return this.parameterDecimalsBehindReference(chain);
+    }
+
     const first = chain.getFirstChild()!;
     const isClass = first.get() instanceof Expressions.ClassName;
     const constant = findConstant(chain, this.input);
@@ -1537,18 +1541,33 @@ export class BasicTypes {
       this.input.scope.addReference(name.getFirstToken(), found, ReferenceType.DataReadReference, this.input.filename);
     }
 
+    return constant ? this.parameterConstantDecimals(chain, constant) : 0;
+  }
+
+  /** the same for "ref->const", what is not a constant or not visible stands for 0 and is not reported */
+  private parameterDecimalsBehindReference(chain: ExpressionNode): number {
+    const input: SyntaxInput = {...this.input, issues: []};
+    const constant = new BasicTypes(input).resolveConstantBehindReference(chain);
+    if (input.issues.length > 0) {
+      return 0;
+    }
+    // without a constant the type of the reference is void
+    return constant ? this.parameterConstantDecimals(chain, constant) : NaN;
+  }
+
+  private parameterConstantDecimals(chain: ExpressionNode, constant: TypedIdentifier): number {
     const notWhole = chain.getChildren().some(c => c.get() instanceof Expressions.FieldOffset
       || c.get() instanceof Expressions.FieldLength);
-    if (constant === undefined || notWhole) {
+    if (notWhole) {
       return 0;
     }
 
-    const {value} = this.constantComponent(chain, constant);
-    if (typeof value !== "string") {
+    const component = this.constantComponent(chain, constant);
+    if (typeof component.value !== "string") {
       return NaN;
     }
     // the digits of eg. a byte-like constant are not its value
-    return /^(['`]?)\d+\1$/.test(value) ? constantNumber(chain, this.input) ?? NaN : 0;
+    return /^(['`]?)\d+\1$/.test(component.value) ? componentNumber(component) ?? NaN : 0;
   }
 
   /** the name in "PARAMETERS p LIKE (name)", a character literal or a flat character-like data object without a length */

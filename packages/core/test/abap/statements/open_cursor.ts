@@ -83,7 +83,29 @@ const unionTests = [
 
 statementType(unionTests, "OPEN CURSOR UNION combinations", Statements.OpenCursor);
 
+const withAndDynamic = [
+  {abap: "OPEN CURSOR @cu FOR WITH +a AS ( SELECT f FROM ztab ) SELECT f FROM +a.", rel: Release.v751},
+  {abap: "OPEN CURSOR WITH HOLD @cu FOR WITH +a AS ( SELECT f FROM ztab ) SELECT f FROM +a.", rel: Release.v751},
+  {abap: "OPEN CURSOR @DATA(cu) FOR WITH +a( g ) AS ( SELECT f FROM ztab ), +b AS ( SELECT g FROM +a ) SELECT g FROM +b.", rel: Release.v751},
+  {abap: "OPEN CURSOR @cu FOR WITH +a AS ( SELECT f FROM ztab ) SELECT f FROM +a WITH PRIVILEGED ACCESS.", rel: Release.v752},
+  {abap: "OPEN CURSOR @cu FOR WITH +a AS ( SELECT f FROM ztab ) SELECT f FROM +a OPTIONS BYPASSING BUFFER.", rel: Release.v816},
+  {abap: "OPEN CURSOR @cu FOR (query).", rel: Release.v816},
+  {abap: "OPEN CURSOR WITH HOLD @cu FOR (query).", rel: Release.v816},
+  {abap: "OPEN CURSOR @DATA(cu) FOR (query) UP TO 5 ROWS OFFSET 5 OPTIONS BYPASSING BUFFER.", rel: Release.v816},
+];
+
+statementVersion(withAndDynamic, "OPEN CURSOR FOR WITH and FOR (query)", Statements.OpenCursor);
+
 const versionsFail = [
+  {abap: "OPEN CURSOR @cu FOR WITH +a AS ( SELECT f FROM ztab ) SELECT f FROM +a.", rel: Release.v750},
+  {abap: "OPEN CURSOR @cu FOR WITH +a AS ( SELECT f FROM ztab ) SELECT f FROM +a.", rel: Release.Newest, langVer: LanguageVersion.KeyUser},
+  {abap: "OPEN CURSOR @cu FOR (query).", rel: Release.v758},
+  // the dynamic form of WITH is not possible here, and the query is either dynamic or static
+  {abap: "OPEN CURSOR @cu FOR WITH (query).", rel: Release.v816},
+  {abap: "OPEN CURSOR @cu FOR (query) WHERE f = 'A'.", rel: Release.v816},
+  {abap: "OPEN CURSOR @cu FOR (query) OPTIONS BYPASSING BUFFER UP TO 5 ROWS.", rel: Release.v816},
+  {abap: "OPEN CURSOR @cu FOR (query) INTO TABLE @tab.", rel: Release.v816},
+  {abap: "OPEN CURSOR @cu FOR ( query ).", rel: Release.v816},
   {abap: `OPEN CURSOR WITH HOLD l_db_cursor FOR SELECT mandt objct FROM usr12 WHERE mandt = lv_mandt.`, rel: Release.Newest, langVer: LanguageVersion.Cloud},
   {abap: `OPEN CURSOR @cu FOR SELECT f1 FROM ztab CLIENT SPECIFIED WHERE k = @sy-mandt.`, rel: Release.Newest, langVer: LanguageVersion.Cloud},
 ];

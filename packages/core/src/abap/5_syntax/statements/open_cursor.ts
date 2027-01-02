@@ -1,5 +1,8 @@
 import * as Expressions from "../../2_statements/expressions";
 import {ExpressionNode, StatementNode} from "../../nodes";
+import {IntegerType} from "../../types/basic";
+import {Dynamic} from "../expressions/dynamic";
+import {InlineData} from "../expressions/inline_data";
 import {Target} from "../expressions/target";
 import {SQLHostVariables} from "../expressions/sql_host_variables";
 import {SQLSource} from "../expressions/sql_source";
@@ -15,20 +18,34 @@ const CLASSIC = [Expressions.SQLBypassingBuffer, Expressions.DatabaseConnection,
 export class OpenCursor implements StatementSyntax {
   public runSyntax(node: StatementNode, input: SyntaxInput): void {
 
+    const target = node.findDirectExpression(Expressions.SQLTarget);
+    const inline = target?.findDirectExpression(Expressions.Target)?.findDirectExpression(Expressions.InlineData);
+    if (inline) {
+      InlineData.runSyntax(inline, input, IntegerType.get({qualifiedName: "CURSOR", ddicName: "CURSOR"}));
+    }
     for (const t of node.findAllExpressions(Expressions.Target)) {
-      Target.runSyntax(t, input);
+      if (inline === undefined || t.findDirectExpression(Expressions.InlineData) !== inline) {
+        Target.runSyntax(t, input);
+      }
+    }
+
+    const ctes = node.findDirectExpressions(Expressions.SelectCTE);
+    for (const c of ctes) {
+      SQLHostVariables.runSyntax(c, input);
+    }
+
+    const query = node.findDirectExpression(Expressions.Dynamic);
+    if (query) {
+      Dynamic.runSyntax(query, input);
     }
 
     const outer = node.findDirectExpression(Expressions.Select);
     // the select expression can be wrapped
     const select = outer?.findDirectExpression(Expressions.Select) ?? outer;
-    if (select === undefined) {
-      return;
-    }
 
     // the additions at the end are in the query, in the last query of UNION, or behind the query
-    const lastSetOp = select.findDirectExpressions(Expressions.SQLSetOp).slice(-1)[0] as ExpressionNode | undefined;
-    const inQuery = [...select.findDirectExpressionsMulti(ADDITIONS), ...lastSetOp?.findDirectExpressionsMulti(ADDITIONS) ?? []];
+    const lastSetOp = select?.findDirectExpressions(Expressions.SQLSetOp).slice(-1)[0] as ExpressionNode | undefined;
+    const inQuery = [...select?.findDirectExpressionsMulti(ADDITIONS) ?? [], ...lastSetOp?.findDirectExpressionsMulti(ADDITIONS) ?? []];
     const behind = node.findDirectExpressionsMulti(ADDITIONS);
 
     for (const addition of [...inQuery, ...behind]) {
@@ -40,7 +57,15 @@ export class OpenCursor implements StatementSyntax {
       }
     }
 
-    const escaped = node.findDirectExpression(Expressions.SQLTarget)?.getFirstToken().getStr() === "@";
+    const escaped = target?.getFirstToken().getStr() === "@";
+    if (target && escaped === false && (ctes.length > 0 || query)) {
+      const message = `OPEN CURSOR: "@" is missing in front of "${target.concatTokens()}"`;
+      input.issues.push(syntaxIssue(input, target.getFirstToken(), message));
+      return;
+    } else if (select === undefined) {
+      return; // the query is dynamic, the positions of the additions are checked by the parser
+    }
+
     const wrong = behind.find(b => (escaped === false && this.isPossibleClassic(b, select) === false)
       || this.isPossible(b, inQuery, select, lastSetOp !== undefined) === false);
     if (wrong) {

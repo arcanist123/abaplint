@@ -23,15 +23,26 @@ export function isSourceCompatible(source: ExpressionNode, sourceType: AbstractT
                                    parameter: AbstractType | undefined, input: SyntaxInput): boolean {
   const chain = source.getChildren().length === 1 ? source.findDirectExpression(Expressions.FieldChain) : undefined;
   const substring = chain === undefined ? undefined : isSubstringCompatible(parameter, chain, input);
-  return substring ?? new TypeUtils(input.scope).isAssignableStrict(sourceType, parameter, source);
+  const typeUtils = new TypeUtils(input.scope);
+  return substring
+    ?? (typeUtils.fitsAnyLength(source, sourceType, parameter) || typeUtils.isAssignableStrict(sourceType, parameter, source));
+}
+
+/** the same for an EXPORTING or CHANGING parameter: true if the actual parameter, a Target, fits the typing of the parameter.
+ * Call after the syntax of the target has run, which gives the targetType */
+export function isTargetCompatible(target: ExpressionNode, targetType: AbstractType | undefined,
+                                   parameter: AbstractType | undefined, input: SyntaxInput): boolean {
+  const typeUtils = new TypeUtils(input.scope);
+  return isSubstringCompatible(parameter, target, input)
+    ?? (typeUtils.fitsAnyLength(target, targetType, parameter) || typeUtils.isAssignableStrict(parameter, targetType));
 }
 
 /** The substring "txt+2(3)" passed to a parameter of a method, given as a Target or a FieldChain, has to have the type and the length
  * of the parameter, or fit its generic type. A substring whose length is only known at runtime, "txt+2(len)", fits every
  * length. Returns undefined if the node is the whole field, or if the type of the field is not c, n, d, t or x, or a
  * structure starting with such fields: then the type of the node decides. Call after the syntax of the node has run */
-export function isSubstringCompatible(parameter: AbstractType | undefined, node: ExpressionNode,
-                                      input: SyntaxInput): boolean | undefined {
+function isSubstringCompatible(parameter: AbstractType | undefined, node: ExpressionNode,
+                               input: SyntaxInput): boolean | undefined {
   const substring = findSubstring(node, input);
   return substring === undefined ? undefined : fitsParameter(substring, parameter);
 }
@@ -124,7 +135,7 @@ export function hasGenericLength(node: ExpressionNode, input: SyntaxInput): bool
  * keeps its type */
 function extentOf(node: ExpressionNode, field: AbstractType, fieldLength: number | undefined,
                   input: SyntaxInput): {length: number | undefined, whole: boolean} {
-  if (field instanceof CSequenceType || field instanceof XSequenceType || hasGenericLength(node, input)) {
+  if (isGenericLength(field) || hasGenericLength(node, input)) {
     return {length: undefined, whole: false};
   }
   const offsetNode = node.findDirectExpression(Expressions.FieldOffset);

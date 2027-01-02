@@ -7,7 +7,7 @@ import {IStatementRunnable} from "../statement_runnable";
 export class TableExpression extends Expression {
   public getRunnable(): IStatementRunnable {
     const fields = plus(seq(altPrio(ComponentChainSimple, Dynamic), "=", Source));
-    const key = seq(opt("TABLE"), "KEY", SimpleName);
+    const key = seq(opt("TABLE"), "KEY", altPrio(SimpleName, Dynamic));
     const index = seq("INDEX", Source);
     const ret = seq(tok(BracketLeftW),
                     alt(seq(Source, fields), Source, seq(optPrio(key), opt("COMPONENTS"), altPrio(fields, index))),

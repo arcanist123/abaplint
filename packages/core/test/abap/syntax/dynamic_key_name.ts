@@ -41,6 +41,7 @@ describe("syntax, dynamic key name", () => {
     "u = VALUE #( FOR a IN t FROM 1 USING KEY ($KEY) ( a ) ).",
     "u = VALUE #( FOR GROUPS g OF a IN t USING KEY ($KEY) GROUP BY a-k ( k = g ) ).",
     "u = VALUE #( ( LINES OF t USING KEY ($KEY) ) ).",
+    "w = t[ KEY ($KEY) k = 'a' ].",
     "READ TABLE t INTO w WITH KEY ($KEY) COMPONENTS k = 'a'.",
     "READ TABLE t INTO w WITH TABLE KEY ($KEY) COMPONENTS k = 'a'.",
     "READ TABLE t INTO w INDEX 1 USING KEY ($KEY).",

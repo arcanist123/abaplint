@@ -20,7 +20,8 @@ export class Dynamic {
   /** the names in parentheses of a statement, without the ones in a table expression, "tab[ (name) = 1 ]", these are read
    * together with the table expression */
   public static findOutsideTableExpressions(node: StatementNode | ExpressionNode): ExpressionNode[] {
-    return node.findAllExpressionsMulti([Expressions.Dynamic, Expressions.TableExpression])
+    // the ones in FOR are read there, the name can be a local one of the constructor expression
+    return node.findAllExpressionsMulti([Expressions.Dynamic, Expressions.TableExpression, Expressions.For])
       .filter(e => e.get() instanceof Expressions.Dynamic);
   }
 }

@@ -7,7 +7,7 @@ import {Release} from "../../../version";
 
 export class SQLPathForColumn extends Expression {
   public getRunnable(): IStatementRunnable {
-    const tablePrefix = reg(/^(\/\w+\/)?\w+~$/);
+    const tablePrefix = reg(/^!?(\/\w+\/)?\w+~$/);
 
     const withPrefix = seq(tablePrefix, plus(new SQLPathSegment(true)), tok(Dash), Field);
     const standalone = seq(plus(new SQLPathSegment()), tok(Dash), Field);

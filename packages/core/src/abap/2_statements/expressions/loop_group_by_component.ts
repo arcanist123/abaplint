@@ -5,8 +5,8 @@ import {ComponentCompareSingle} from "./component_compare_single";
 
 export class LoopGroupByComponent extends Expression {
   public getRunnable(): IStatementRunnable {
-    const groupSize = seq(ComponentName, "=", "GROUP SIZE");
-    const groupIndex = seq(ComponentName, "=", "GROUP INDEX");
+    const groupSize = seq(new ComponentName(true), "=", "GROUP SIZE");
+    const groupIndex = seq(new ComponentName(true), "=", "GROUP INDEX");
     const components = alt(ComponentCompareSingle, groupSize, groupIndex);
     return components;
   }

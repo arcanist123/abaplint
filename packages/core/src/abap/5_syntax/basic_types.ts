@@ -744,11 +744,11 @@ export class BasicTypes {
     }
 
     if (text.includes(" WITH INDICATORS ")) {
-      const componentName = node.findFirstExpression(Expressions.Type)
-        ?.findDirectExpression(Expressions.ComponentName)?.concatTokens().toUpperCase();
-      if (componentName === undefined) {
+      const nameNode = node.findFirstExpression(Expressions.Type)?.findDirectExpression(Expressions.ComponentName);
+      if (nameNode === undefined) {
         throw new Error("parseType, componentName expected");
       }
+      const componentName = removeEscape(nameNode.concatTokens()).toUpperCase();
 
       if (found instanceof Types.StructureType) {
         const newComponents = [...found.getComponents()];

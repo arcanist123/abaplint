@@ -4,6 +4,7 @@ import * as Basic from "../../types/basic";
 import {CheckSyntaxKey, SyntaxInput, syntaxIssue} from "../_syntax_input";
 import * as Expressions from "../../2_statements/expressions";
 import {Dash} from "../../1_lexer/tokens";
+import {removeEscape} from "../../4_file_information/_identifier";
 
 export class ComponentName {
   public static runSyntax(context: AbstractType | undefined, node: INode, input: SyntaxInput): AbstractType | undefined {
@@ -12,7 +13,7 @@ export class ComponentName {
     }
 
     const nameToken = node.getFirstToken();
-    const name = nameToken.getStr();
+    const name = removeEscape(nameToken.getStr());
 
     if (context instanceof Basic.StructureType) {
       const ret = context.getComponentByName(name);
@@ -62,7 +63,7 @@ export class ComponentName {
     }
 
     const candidates: {name: string, last: number}[] = [];
-    let name = children[index].getFirstToken().getStr();
+    let name = removeEscape(children[index].getFirstToken().getStr());
     for (let i = index + 1; i + 1 < children.length; i += 2) {
       const dash = children[i];
       const next = children[i + 1];

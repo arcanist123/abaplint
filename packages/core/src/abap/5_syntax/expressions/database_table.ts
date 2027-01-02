@@ -8,7 +8,7 @@ export type DatabaseTableSource = Table | DataDefinition | View | undefined;
 export class DatabaseTable {
   public static runSyntax(node: ExpressionNode, input: SyntaxInput): DatabaseTableSource {
     const token = node.getFirstToken();
-    const rawName = token.getStr();
+    const rawName = token.getStr().replace(/^!/, "");
     const starPrefixed = rawName.startsWith("*");
     const name = starPrefixed ? rawName.substring(1) : rawName;
     if (name === "(") {

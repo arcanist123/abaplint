@@ -3,6 +3,7 @@ import {ExpressionNode, StatementNode} from "../nodes";
 import {Dynamic} from "./expressions/dynamic";
 import {SyntaxInput, syntaxIssue} from "./_syntax_input";
 import {TypeUtils} from "./_type_utils";
+import {removeEscape} from "../4_file_information/_identifier";
 
 /** true if USING KEY names a key other than the primary key, or a dynamic one */
 export function usesSecondaryKey(node: StatementNode): boolean {
@@ -11,7 +12,7 @@ export function usesSecondaryKey(node: StatementNode): boolean {
   }
   const keyName = node.findExpressionAfterToken("KEY");
   return !(keyName?.get() instanceof Expressions.SimpleName)
-    || keyName.concatTokens().toUpperCase() !== "PRIMARY_KEY";
+    || removeEscape(keyName.concatTokens()).toUpperCase() !== "PRIMARY_KEY";
 }
 
 /** the dynamic key names of a node, "USING KEY (name)" and "WITH [TABLE] KEY (name) COMPONENTS" */

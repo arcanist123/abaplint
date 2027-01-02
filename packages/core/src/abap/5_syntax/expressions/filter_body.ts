@@ -9,6 +9,7 @@ import {StructureType, TableType, UnknownType, VoidType} from "../../types/basic
 import {ITableKey, TableAccessType, TableKeyType} from "../../types/basic/table_type";
 import {TypeUtils} from "../_type_utils";
 import {elementaryComponents} from "../_itab_where";
+import {removeEscape} from "../../4_file_information/_identifier";
 
 // FILTER type( itab [EXCEPT] [USING KEY key] [IN ftab [USING KEY key]] WHERE c1 op f1 [AND c2 op f2 ...] )
 export class FilterBody {
@@ -99,7 +100,7 @@ export class FilterBody {
       if (isInitial === false || compare.findDirectTokenByText("NOT") !== undefined) {
         onlyEquals = onlyEquals && (operator === "=" || operator === "EQ");
       }
-      names.push((ftabKey ? source!.concatTokens() : chain.concatTokens()).toUpperCase());
+      names.push(removeEscape((ftabKey ? source! : chain).concatTokens()).toUpperCase());
 
       const {fieldType, sourceType} = operands[i];
       const typeUtils = new TypeUtils(input.scope);
@@ -107,8 +108,8 @@ export class FilterBody {
           && (withTable
             ? typeUtils.isReferenceCompatibleElementary(sourceType, fieldType)
             : typeUtils.isCompatibleOperand(source, sourceType, fieldType, input)) === false) {
-        const message = `FILTER, the type "${sourceType?.toABAP()}" of "${source.concatTokens()
-        }" is not compatible with the type "${fieldType?.toABAP()}" of "${chain.concatTokens()}"`;
+        const message = `FILTER, the type "${sourceType?.toABAP()}" of "${removeEscape(source.concatTokens())
+        }" is not compatible with the type "${fieldType?.toABAP()}" of "${removeEscape(chain.concatTokens())}"`;
         input.issues.push(syntaxIssue(input, source.getFirstToken(), message));
         return;
       }
@@ -173,7 +174,7 @@ export class FilterBody {
       if (child.concatTokens().toUpperCase() === "IN") {
         afterIn = true;
       } else if (child.get() instanceof Expressions.SimpleName && afterIn === ftab) {
-        name = child.concatTokens().toUpperCase();
+        name = removeEscape(child.concatTokens()).toUpperCase();
       }
     }
     return name;

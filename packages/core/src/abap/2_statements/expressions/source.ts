@@ -16,7 +16,7 @@ import {dynAttr, dynComp} from "./_dynamic_access";
 
 export class Source extends Expression {
   public getRunnable(): IStatementRunnable {
-    const comp = seq(tok(Dash), ComponentChain);
+    const comp = seq(tok(Dash), new ComponentChain(false));
     const attr = seq(Arrow, AttributeChain);
     const deref = optPrio(ver(Release.v756, Dereference));
 

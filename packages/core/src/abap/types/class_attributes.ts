@@ -268,12 +268,12 @@ export class Attributes implements IAttributes {
         const helper = new ObjectOriented(input.scope);
         const foundType = helper.searchTypeName(idef, compName.split("~")[1]);
         if (foundType) {
-          input.scope.addTypeNamed(aliasName.getStr(), foundType);
+          input.scope.addTypeNamed(removeEscape(aliasName.getStr()), foundType);
         }
 
         const foundAttribute = helper.searchAttributeOrConstant(idef, compName.split("~")[1]);
         if (foundAttribute) {
-          input.scope.addNamedIdentifier(aliasName.getStr(), foundAttribute);
+          input.scope.addNamedIdentifier(removeEscape(aliasName.getStr()), foundAttribute);
         }
 
         const component = compName.split("~")[1];

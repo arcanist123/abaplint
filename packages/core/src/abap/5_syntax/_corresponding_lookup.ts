@@ -12,6 +12,7 @@ import {findConstant} from "./_constant_operand";
 import {ObjectOriented} from "./_object_oriented";
 import {elementaryComponents} from "./_itab_where";
 import {isKnown, isTableLine, resolveRowComponent} from "./_corresponding_common";
+import {removeEscape} from "../4_file_information/_identifier";
 
 type Children = readonly (ExpressionNode | TokenNode)[];
 
@@ -115,7 +116,7 @@ export class CorrespondingLookup {
       const type = this.componentType(row, component.getChildren());
       if (this.input.issues.length === before
           && new TypeUtils(this.input.scope).isComponentCompatible(type, keyType) === false) {
-        this.report(component.getFirstToken(), `the type of "${component.concatTokens()
+        this.report(component.getFirstToken(), `the type of "${removeEscape(component.concatTokens())
         }" is not compatible with the type of "${concat(key)}" of the lookup table`);
       }
     }
@@ -142,12 +143,12 @@ export class CorrespondingLookup {
 
     const source = this.node.findDirectExpressions(Expressions.Source)[1];
     const nameNode = this.node.findDirectExpression(Expressions.SimpleName);
-    const name = nameNode?.concatTokens().toUpperCase();
+    const name = nameNode && removeEscape(nameNode.concatTokens()).toUpperCase();
     let key: ITableKey | undefined = primary;
     if (nameNode && name && name !== "PRIMARY_KEY" && name !== primary.alias?.toUpperCase()) {
       key = lookup.findSecondaryKey(name);
       if (key === undefined) {
-        return this.report(nameNode.getFirstToken(), `"${source.concatTokens()}" has no key "${nameNode.concatTokens()}"`);
+        return this.report(nameNode.getFirstToken(), `"${source.concatTokens()}" has no key "${removeEscape(nameNode.concatTokens())}"`);
       }
     } else if (primary.type !== TableAccessType.sorted && primary.type !== TableAccessType.hashed) {
       return this.report(source.getFirstToken(), `a sorted or hashed key of "${source.concatTokens()}" is needed`);
@@ -262,7 +263,7 @@ export class CorrespondingLookup {
 }
 
 function concat(nodes: Children): string {
-  return nodes.map(n => n.concatTokens()).join("");
+  return removeEscape(nodes.map(n => n.concatTokens()).join(""));
 }
 
 function isAny(type: AbstractType | undefined): boolean {

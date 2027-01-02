@@ -255,7 +255,7 @@ export class ReadTable implements StatementSyntax {
       return true;
     }
     return keyName !== undefined
-      && tableType.findSecondaryKey(keyName.concatTokens())?.type === TableAccessType.sorted;
+      && tableType.findSecondaryKey(removeEscape(keyName.concatTokens()))?.type === TableAccessType.sorted;
   }
 
   // WITH TABLE KEY is the access by a key, so it has to name every component of that key, a search by
@@ -276,7 +276,7 @@ export class ReadTable implements StatementSyntax {
       if (name === undefined || !(name.get() instanceof Expressions.Field)) {
         return undefined;
       }
-      keyName = name.concatTokens().toUpperCase();
+      keyName = removeEscape(name.concatTokens()).toUpperCase();
     }
 
     const key = keyName === "PRIMARY_KEY" || keyName === options.primaryKey?.alias?.toUpperCase()
@@ -290,7 +290,7 @@ export class ReadTable implements StatementSyntax {
       return undefined;
     }
     const givenComponents = components.findDirectExpressions(Expressions.ComponentChainSimple);
-    const given = new Set(givenComponents.map(c => c.concatTokens().toUpperCase().replace(/\s+/g, "")));
+    const given = new Set(givenComponents.map(c => removeEscape(c.concatTokens()).toUpperCase().replace(/\s+/g, "")));
     const rowType = sourceType.getRowType();
     if (givenComponents.some(c => this.isCompleteTableLineSubstring(c, key.keyFields, rowType, input))) {
       return undefined;
@@ -307,7 +307,7 @@ export class ReadTable implements StatementSyntax {
   private isCompleteSubstringKeyField(component: ExpressionNode, keyField: string, rowType: AbstractType,
                                       input: SyntaxInput): boolean {
     const names = component.findDirectExpressions(Expressions.ComponentName);
-    if (names.length !== 1 || names[0].concatTokens().toUpperCase() !== keyField.toUpperCase()) {
+    if (names.length !== 1 || removeEscape(names[0].concatTokens()).toUpperCase() !== keyField.toUpperCase()) {
       return false;
     }
 
@@ -342,7 +342,7 @@ export class ReadTable implements StatementSyntax {
       return false;
     }
     const names = component.findDirectExpressions(Expressions.ComponentName);
-    if (names.length !== 1 || names[0].concatTokens().toUpperCase() !== "TABLE_LINE") {
+    if (names.length !== 1 || removeEscape(names[0].concatTokens()).toUpperCase() !== "TABLE_LINE") {
       return false;
     }
     const lengthNode = component.findDirectExpression(Expressions.FieldLength);

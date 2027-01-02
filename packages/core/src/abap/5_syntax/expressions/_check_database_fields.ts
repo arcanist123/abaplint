@@ -2,6 +2,7 @@ import {AbstractToken} from "../../1_lexer/tokens/abstract_token";
 import {StructureType, UnknownType, VoidType} from "../../types/basic";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {DatabaseTableSource} from "./database_table";
+import {removeEscape} from "../../4_file_information/_identifier";
 
 export function checkDatabaseFields(
   fields: readonly string[],
@@ -29,7 +30,8 @@ export function checkDatabaseFields(
     return;
   }
 
-  for (const field of fields) {
+  for (const name of fields) {
+    const field = removeEscape(name);
     if (field === "*") {
       continue;
     }

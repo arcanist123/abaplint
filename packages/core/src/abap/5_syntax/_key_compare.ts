@@ -1,5 +1,6 @@
 import * as Expressions from "../2_statements/expressions";
 import {ExpressionNode, TokenNode} from "../nodes";
+import {removeEscape} from "../4_file_information/_identifier";
 
 /** The number of NOT in front of a relational expression or a parenthesized condition, "NOT NOT a = 1" gives 2 */
 export function countLeadingNot(node: ExpressionNode): number {
@@ -25,8 +26,8 @@ export function hasKeyCompare(cond: ExpressionNode, component: string): boolean 
       continue;
     }
     if (child.get() instanceof Expressions.ComponentCompare) {
-      const concat = child.getChildren().slice(countLeadingNot(child))
-        .map(c => c.concatTokens()).join(" ").toUpperCase().replace(/\s+/g, " ");
+      const concat = removeEscape(child.getChildren().slice(countLeadingNot(child))
+        .map(c => c.concatTokens()).join(" ")).toUpperCase().replace(/\s+/g, " ");
       if (concat.startsWith(component + " = ")
           || concat.startsWith(component + " EQ ")
           || concat === component + " IS INITIAL") {
@@ -86,9 +87,9 @@ function isSortedKeyCompare(compare: ExpressionNode, coversStart: (component: st
   if (chain === undefined || chain.findDirectExpression(Expressions.FieldOffset) !== undefined) {
     return false;
   }
-  const name = chain.getChildren()
+  const name = removeEscape(chain.getChildren()
     .filter(c => !(c.get() instanceof Expressions.FieldLength))
-    .map(c => c.concatTokens()).join("").toUpperCase();
+    .map(c => c.concatTokens()).join("")).toUpperCase();
   if (coversStart(name) === false) {
     return false;
   }

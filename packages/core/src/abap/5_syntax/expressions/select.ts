@@ -24,6 +24,7 @@ import {AbstractToken} from "../../1_lexer/tokens/abstract_token";
 import {TypeUtils} from "../_type_utils";
 import {columns} from "../_character_start";
 import {FieldTypeLookup, SQLExpressionType, SQLNode} from "../_sql_expression_type";
+import {removeEscape} from "../../4_file_information/_identifier";
 
 export type FieldList = {code: string, as: string, expression: ExpressionNode}[];
 /** the type of a field, undefined if it is not known */
@@ -92,7 +93,7 @@ export class Select {
         const nameToken = body?.findDirectExpression(Expressions.SQLFromSource);
         if (nameToken) {
           // the work area is named after the database table, an alias "AS name" is not part of it
-          const name = nameToken.findDirectExpression(Expressions.DatabaseTable)?.concatTokens() ?? nameToken.concatTokens();
+          const name = removeEscape((nameToken.findDirectExpression(Expressions.DatabaseTable) ?? nameToken).concatTokens());
           const found = input.scope.findVariable(name);
           if (found) {
             input.scope.addReference(nameToken.getFirstToken(), found, ReferenceType.DataWriteReference, input.filename);
@@ -273,10 +274,11 @@ export class Select {
       return;
     }
     const chain = sources[0].findDirectExpression(Expressions.FieldChain);
-    if (chain === undefined || isSimple.test(chain.concatTokens()) === false) {
+    const itab = removeEscape(chain?.concatTokens() ?? "");
+    if (isSimple.test(itab) === false) {
       return;
     }
-    const type = input.scope.findVariable(chain.concatTokens())?.getType();
+    const type = input.scope.findVariable(itab)?.getType();
     if (!(type instanceof TableType)) {
       return;
     }
@@ -286,12 +288,12 @@ export class Select {
       return;
     }
 
-    const alias = sources[0].findDirectExpression(Expressions.SQLAsName)?.concatTokens().toUpperCase();
+    const alias = removeEscape(sources[0].findDirectExpression(Expressions.SQLAsName)?.concatTokens() ?? "").toUpperCase();
     const check = (code: string, token: AbstractToken) => {
       let name = code.toUpperCase();
       if (name.includes("~")) {
         const prefix = name.substring(0, name.indexOf("~"));
-        if (prefix !== alias && prefix !== chain.concatTokens().toUpperCase()) {
+        if (prefix !== alias && prefix !== itab.toUpperCase()) {
           return true;
         }
         name = name.substring(name.indexOf("~") + 1);
@@ -311,7 +313,7 @@ export class Select {
     const lists = [node.findDirectExpression(Expressions.SQLGroupBy), node.findDirectExpression(Expressions.SQLOrderBy)];
     for (const list of lists) {
       for (const name of list?.findAllExpressions(Expressions.SQLFieldName) || []) {
-        if (name.getChildren().length === 1 && check(name.concatTokens(), name.getFirstToken()) === false) {
+        if (name.getChildren().length === 1 && check(removeEscape(name.concatTokens()), name.getFirstToken()) === false) {
           return;
         }
       }
@@ -650,7 +652,7 @@ export class Select {
   private static findColumnName(field: FieldList[number]): string | undefined {
     const {operands, operators} = SQLExpressionType.split(this.fieldNodes(field));
     const isColumn = operators.length === 0 && operands.length === 1 && operands[0].node.get() instanceof Expressions.SQLFieldName;
-    return isColumn ? operands[0].node.concatTokens().toUpperCase() : undefined;
+    return isColumn ? removeEscape(operands[0].node.concatTokens()).toUpperCase() : undefined;
   }
 
   /** a single expression without an alias name, a path expression has the name of its last field */
@@ -684,8 +686,8 @@ export class Select {
     return dbSources.map((source, index) => {
       const fromSource = fromSources[index];
       const name = fromSource?.findFirstExpression(Expressions.DatabaseTable)
-        ?.getFirstToken().getStr().replace(/^\*/, "").toUpperCase() || "";
-      const alias = fromSource?.findDirectExpression(Expressions.SQLAsName)?.concatTokens().toUpperCase() || "";
+        ?.getFirstToken().getStr().replace(/^!?\*?/, "").toUpperCase() || "";
+      const alias = removeEscape(fromSource?.findDirectExpression(Expressions.SQLAsName)?.concatTokens() ?? "").toUpperCase();
       return {source, name, alias};
     });
   }
@@ -729,7 +731,7 @@ export class Select {
       Expressions.SQLAsName];
     for (const field of expr?.findDirectExpressionsMulti(columns) || []) {
       if (field.get() instanceof Expressions.SQLAsName) {
-        ret[ret.length - 1].as = field.concatTokens();
+        ret[ret.length - 1].as = removeEscape(field.concatTokens());
         continue;
       }
       let code = field.concatTokens().toUpperCase();
@@ -737,7 +739,7 @@ export class Select {
       if (as !== "") {
         code = code.replace(" AS " + as.toUpperCase(), "");
       }
-      ret.push({code, as, expression: field});
+      ret.push({code: removeEscape(code), as: removeEscape(as), expression: field});
     }
 
     if (ret.length === 0 && expr) {

@@ -1,6 +1,7 @@
 import {seq, starPrio, Expression, optPrio, altPrio} from "../combi";
-import {ComponentName, ArrowOrDash, FieldOffset, FieldLength, Dereference} from ".";
+import {ComponentName, ArrowOrDash, Dereference} from ".";
 import {IStatementRunnable} from "../statement_runnable";
+import {staticLength, staticOffset} from "./_static_substring";
 
 export class ComponentChainSimple extends Expression {
   public getRunnable(): IStatementRunnable {
@@ -9,7 +10,7 @@ export class ComponentChainSimple extends Expression {
       Dereference,
       seq(ArrowOrDash, ComponentName)));
 
-    const ret = seq(ComponentName, chain, optPrio(FieldOffset), optPrio(FieldLength));
+    const ret = seq(ComponentName, chain, optPrio(staticOffset()), optPrio(staticLength()));
 
     return ret;
   }

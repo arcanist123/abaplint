@@ -1,15 +1,16 @@
 import {IStatement} from "./_statement";
 import {seq, alt, opt, altPrio, optPrio, plus, per, ver, AlsoIn, verNotLang, failStar} from "../combi";
-import {Field, Source, Dynamic, FieldSub, ComponentCompareSimple, ReadTableTarget, ComponentCond, SimpleSource2, FieldOffset, FieldLength} from "../expressions";
+import {Field, Source, Dynamic, FieldSub, ComponentCompareSimple, ReadTableTarget, ComponentCond, SimpleSource2} from "../expressions";
 import {IStatementRunnable} from "../statement_runnable";
 import {Release, LanguageVersion} from "../../../version";
 import {TransportingFields} from "../expressions/transporting_fields";
+import {staticLength, staticOffset} from "../expressions/_static_substring";
 
 export class ReadTable implements IStatement {
 
   public getMatcher(): IStatementRunnable {
     // a component can have an offset and length, TRANSPORTING ends the list
-    const field = seq(FieldSub, opt(FieldOffset), opt(FieldLength));
+    const field = seq(FieldSub, opt(staticOffset()), opt(staticLength()));
     const comparing = seq("COMPARING", alt(plus(alt(seq("TRANSPORTING", failStar()), field)), plus(Dynamic)));
 
     const index = seq("INDEX", Source);

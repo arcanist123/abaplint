@@ -2,6 +2,7 @@ import * as Expressions from "../../2_statements/expressions";
 import {ExpressionNode, StatementNode} from "../../nodes";
 import {Dynamic} from "../expressions/dynamic";
 import {DatabaseTable} from "../expressions/database_table";
+import {isDatabaseTable} from "../_database_or_internal";
 import {StatementSyntax} from "../_statement_syntax";
 import {Source} from "../expressions/source";
 import {ReferenceType} from "../_reference";
@@ -21,7 +22,7 @@ export class ModifyDatabase implements StatementSyntax {
     if (dbtab !== undefined) {
       if (node.getChildren().length === 5) {
         const found = input.scope.findVariable(dbtab.concatTokens());
-        if (found) {
+        if (found && isDatabaseTable(dbtab.concatTokens(), false, input) === false) {
           input.scope.addReference(dbtab.getFirstToken(), found, ReferenceType.DataWriteReference, input.filename);
         } else {
           dbSource = DatabaseTable.runSyntax(dbtab, input);

@@ -5,13 +5,13 @@ import {Source} from "../expressions/source";
 import {ComponentCompare} from "../expressions/component_compare";
 import {ComponentCond} from "../expressions/component_cond";
 import {StatementSyntax} from "../_statement_syntax";
-import {ILookupResult} from "../../../ddic";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {TableAccessType, TableType, VoidType} from "../../types/basic";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {checkDynamicKeyNames, readDynamicNames, usesSecondaryKey} from "../_using_key";
 import {checkSecondaryKeyWhere} from "../_itab_where";
 import {TableExpression} from "../expressions/table_expression";
+import {runDatabaseTable} from "../_database_or_internal";
 
 export class DeleteInternal implements StatementSyntax {
   public runSyntax(node: StatementNode, input: SyntaxInput): void {
@@ -34,17 +34,8 @@ export class DeleteInternal implements StatementSyntax {
         return;
       }
       const targetName = target.concatTokens();
-      let tabl: ILookupResult | undefined = undefined;
-      const localVariable = input.scope.findVariable(targetName);
-      if (localVariable === undefined && duplicates === false && node.getChildren().length === 5 && node.getChildren()[2].concatTokens().toUpperCase() === "FROM") {
-        // it might be a database table
-        const found = input.scope.getDDIC()?.lookupTableOrView(targetName);
-        if (found?.object !== undefined) {
-          tabl = found;
-          input.scope.getDDICReferences().addUsing(input.scope.getParentObj(), {object: tabl.object});
-        }
-      }
-      if (tabl === undefined) {
+      // it might be a database table
+      if (runDatabaseTable(node, target, input) === undefined) {
         const ambigiousVoids = input.scope.getRegistry().getConfig().getSyntaxSetttings().ambigiousVoids || [];
         if (ambigiousVoids.some(name => name.toUpperCase() === targetName.toUpperCase())) {
           targetType = VoidType.get(targetName);

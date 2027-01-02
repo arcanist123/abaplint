@@ -218,3 +218,123 @@ describe("syntax, MODIFY dbtab, the short form for a database table with TABLES"
   }
 
 });
+
+describe("syntax, MODIFY and DELETE, the name is a database table or an internal table", () => {
+
+  const inForm = (declaration: string, statement: string) => `REPORT zfoobar.
+TABLES ztab.
+FORM foo.
+  ${declaration}
+  ${statement} ENDFORM.`;
+
+  for (const keyword of ["MODIFY", "DELETE"]) {
+    for (const [written, name] of [["ztab", "ztab"], ["*ztab", "*ztab"], ["!ztab", "ztab"], ["ZTAB", "ZTAB"]]) {
+      it("the short form with TABLES, " + keyword + " " + written, () => {
+        const {messages, references} = run(definitions + keyword + " " + written + ".");
+        expect(messages).to.deep.equal([]);
+        expect(references).to.deep.equal([name + ": Read From", name + ": Table"]);
+      });
+    }
+
+    it("the short form, chained, " + keyword, () => {
+      const {messages, references} = run(definitions + keyword + ": ztab, st.");
+      expect(messages).to.deep.equal([]);
+      expect(references).to.deep.equal(["ztab: Read From", "ztab: Table", "st: Write To"]);
+    });
+
+    it("the short form, a void database table, " + keyword, () => {
+      const {messages, references} = run(`REPORT zfoobar.
+TABLES voidtab.
+${keyword} voidtab.`, "^ZZZ");
+      expect(messages).to.deep.equal([]);
+      expect(references).to.deep.equal(["voidtab: Read From", "voidtab: Table (Void)"]);
+    });
+
+    it("the short form, the work area of TABLES is hidden by a local variable, " + keyword, () => {
+      for (const declaration of ["DATA ztab TYPE ztab.", "DATA ztab TYPE i."]) {
+        const {messages, references} = run(inForm(declaration, keyword + " ztab."));
+        expect(messages).to.deep.equal([]);
+        expect(references).to.deep.equal(["ztab: Read From", "ztab: Table"]);
+      }
+    });
+
+    it("FROM, with TABLES, " + keyword, () => {
+      for (const from of ["ztab", "*ztab", "@ztab", "@( ztab )"]) {
+        const {messages, references} = run(definitions + keyword + " ztab FROM " + from + ".");
+        expect(messages).to.deep.equal([]);
+        expect(references).to.have.members(["ztab: Table", (from === "*ztab" ? from : "ztab") + ": Read From"]);
+      }
+    });
+
+    it("FROM, a void database table with TABLES, " + keyword, () => {
+      const {messages, references} = run(`REPORT zfoobar.
+TABLES voidtab.
+${keyword} voidtab FROM voidtab.`, "^ZZZ");
+      expect(messages).to.deep.equal([]);
+      expect(references).to.have.members(["voidtab: Table (Void)", "voidtab: Read From"]);
+    });
+
+    it("FROM, a structure with the name of the table, and no variable with that name, " + keyword, () => {
+      for (const name of ["ztab", "row"]) {
+        for (const table of ["ztab", "!ztab"]) {
+          const {messages, references} = run(`REPORT zfoobar.
+DATA ${name} TYPE ztab.
+${keyword} ${table} FROM ${name}.`);
+          expect(messages).to.deep.equal([]);
+          expect(references).to.have.members(["ztab: Table", name + ": Read From"]);
+        }
+      }
+    });
+
+    it("an internal table hides the database table, " + keyword, () => {
+      const table = "DATA ztab TYPE STANDARD TABLE OF i WITH HEADER LINE.";
+      for (const statement of [keyword + " ztab.", keyword + " ztab FROM 1."]) {
+        const {messages, references} = run(inForm(table, statement));
+        expect(messages).to.deep.equal([]);
+        expect(references).to.deep.equal(["ztab: Write To"]);
+      }
+    });
+
+    it("TABLES parameter with the name of the database table, " + keyword, () => {
+      const {messages, references} = run(`REPORT zfoobar.
+FORM foo TABLES ztab.
+  ${keyword} ztab. ENDFORM.`);
+      expect(messages).to.deep.equal([]);
+      expect(references).to.deep.equal(["ztab: Write To"]);
+    });
+
+    it("a variable of a void type might be an internal table, " + keyword, () => {
+      for (const statement of [keyword + " ztab.", keyword + " ztab FROM 1."]) {
+        const {messages, references} = run(inForm("DATA ztab TYPE void_type.", statement), "^ZZZ");
+        expect(messages).to.deep.equal([]);
+        expect(references).to.deep.equal(["ztab: Write To"]);
+      }
+    });
+  }
+
+  for (const statement of ["MODIFY st.", "MODIFY st FROM wa.", "MODIFY st INDEX 1.", "DELETE st.", "DELETE st FROM 1.", "DELETE opt."]) {
+    it("internal table, " + statement, () => {
+      const {messages, references} = run(definitions + statement);
+      expect(messages).to.deep.equal([]);
+      expect(references).to.include(statement.split(/[ .]/)[1] + ": Write To");
+      expect(references.filter(r => r.includes("Table"))).to.deep.equal([]);
+    });
+  }
+
+  it("the work area is not long enough for the database table", () => {
+    const short = "DATA: BEGIN OF short, a TYPE c LENGTH 1, END OF short.\n";
+    for (const table of ["ztab", "!ztab"]) {
+      for (const tables of ["", "TABLES ztab.\n"]) {
+        expect(run("REPORT zfoobar.\n" + tables + short + "MODIFY " + table + " FROM short.").messages).to.deep.equal(
+          [`The work area "short" is not long enough for table ZTAB`]);
+      }
+    }
+  });
+
+  it("a variable that is no structure, without TABLES", () => {
+    expect(run(`REPORT zfoobar.
+DATA ztab TYPE i.
+MODIFY ztab.`).messages).to.deep.equal(["Not an internal table"]);
+  });
+
+});

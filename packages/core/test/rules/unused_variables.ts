@@ -2030,6 +2030,17 @@ WRITE p_amount.`;
     expect(issues.length).to.equal(0);
   });
 
+  it("variable used as the data object behind DEFAULT of FIELD-SYMBOLS", async () => {
+    const abap = `
+DATA: BEGIN OF ls_struc, comp TYPE c LENGTH 4, END OF ls_struc.
+DATA lv_text TYPE c LENGTH 20.
+FIELD-SYMBOLS <ls_struc> STRUCTURE ls_struc DEFAULT lv_text.
+WRITE <ls_struc>-comp.
+WRITE ls_struc-comp.`;
+    const issues = await runSingle(abap);
+    expect(issues.length).to.equal(0);
+  });
+
   for (const operands of ["value = n", "n", "MESSAGE ID n NUMBER '001'", "MESSAGE e001(00) WITH n", "MESSAGE e001(00) value = n"]) {
     it("variable used behind THROW, " + operands, async () => {
       const abap = `

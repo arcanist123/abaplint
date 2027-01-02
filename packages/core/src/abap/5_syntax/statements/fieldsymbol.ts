@@ -1,7 +1,8 @@
 import * as Expressions from "../../2_statements/expressions";
-import {StatementNode} from "../../nodes";
+import {ExpressionNode, StatementNode} from "../../nodes";
 import {IdentifierMeta, TypedIdentifier} from "../../types/_typed_identifier";
 import {BasicTypes} from "../basic_types";
+import {Source} from "../expressions/source";
 import {UnknownType} from "../../types/basic/unknown_type";
 import {StatementSyntax} from "../_statement_syntax";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
@@ -40,6 +41,11 @@ export class FieldSymbol implements StatementSyntax {
       return;
     }
 
+    const defaultObject = node.findDirectExpression(Expressions.SimpleSource3);
+    if (defaultObject) {
+      FieldSymbol.checkDefault(defaultObject, input);
+    }
+
     const bfound = new BasicTypes(input).parseType(node);
     if (bfound) {
       // LIKE takes over a generic type, eg. "LIKE <tab>" with <tab> TYPE STANDARD TABLE, except any and data
@@ -54,6 +60,20 @@ export class FieldSymbol implements StatementSyntax {
     }
 
     input.scope.addIdentifier(new TypedIdentifier(fsname, input.filename, new UnknownType("Fieldsymbol, fallback")));
+  }
+
+  /** DEFAULT dobj: any data object, also a character literal, a substring or what a reference points to, but no number,
+   * table body or expression */
+  private static checkDefault(source: ExpressionNode | undefined, input: SyntaxInput): void {
+    const chain = source?.findDirectExpression(Expressions.FieldChain);
+    if (source?.findDirectExpression(Expressions.Constant)?.findDirectExpression(Expressions.Integer)
+        || chain?.findDirectExpression(Expressions.TableExpression)
+        || chain?.findDirectExpression(Expressions.TableBody)) {
+      const message = `FIELD-SYMBOLS, "${source?.concatTokens()}" is not possible behind DEFAULT`;
+      input.issues.push(syntaxIssue(input, source!.getFirstToken(), message));
+      return;
+    }
+    Source.runSyntax(source, input);
   }
 
   /** the generic types a field symbol can get with LIKE. Not any and data, which are also the type of a parameter without

@@ -11,6 +11,7 @@ import {ReferenceType} from "../_reference";
 import {IdentifierMeta, TypedIdentifier} from "../../types/_typed_identifier";
 import {TableExpression} from "./table_expression";
 import {findChainStart} from "../_dashed_variable";
+import {isGenericDynamicComponent} from "../_generic_dynamic_component";
 import {FieldChain} from "./field_chain";
 import {Dereference} from "../../2_statements/expressions";
 import {Cast} from "./cast";
@@ -121,6 +122,8 @@ export class Target {
           return VoidType.get(CheckSyntaxKey);
         } else if (context instanceof TableType && context.isWithHeader() && context.getRowType() instanceof VoidType) {
           return context.getRowType();
+        } else if (isGenericDynamicComponent(context, children, currentIndex - 1)) {
+          context = VoidType.get(CheckSyntaxKey);
         } else if (!(context instanceof StructureType)
             && !(context instanceof TableType && context.isWithHeader() && context.getRowType() instanceof StructureType)
             && !(context instanceof VoidType)) {

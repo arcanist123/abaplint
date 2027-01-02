@@ -11,6 +11,7 @@ import {ReferenceType} from "../_reference";
 import {TableExpression} from "./table_expression";
 import {findLikeStart, findOpenAttribute} from "../_open_structure";
 import {findChainStart} from "../_dashed_variable";
+import {isGenericDynamicComponent} from "../_generic_dynamic_component";
 import {Dereference as DereferenceExpression} from "../../2_statements/expressions";
 import {Dereference} from "./dereference";
 import {SourceFieldSymbol} from "./source_field_symbol";
@@ -76,6 +77,8 @@ export class FieldChain {
       } else if (current.get() instanceof Dash) {
         if (context instanceof UnknownType) {
           return VoidType.get(CheckSyntaxKey);
+        } else if (isGenericDynamicComponent(context, children, i, allowGenericDeference)) {
+          context = VoidType.get(CheckSyntaxKey);
         } else if (!(context instanceof StructureType)
             && !(context instanceof TableType && context.isWithHeader())
             && !(context instanceof VoidType)) {

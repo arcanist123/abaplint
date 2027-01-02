@@ -6,7 +6,7 @@ import * as Expressions from "../../2_statements/expressions";
 import {MethodCallChain} from "./method_call_chain";
 import {UnknownType} from "../../types/basic/unknown_type";
 import {FieldChain} from "./field_chain";
-import {VoidType, StringType, CharacterType, DataReference, ObjectReferenceType, FloatType, IntegerType, Integer8Type, PackedType, DecFloat16Type, DecFloat34Type, XSequenceType, XStringType, HexType, XGenericType, AnyType, CLikeType, CSequenceType, NumericGenericType, DecFloatType, DateType, TimeType, NumericType, DataType, UTCLongType, TableType, TableKeyType, TableAccessType, PGenericType, FloatingPointType, StructureType} from "../../types/basic";
+import {VoidType, StringType, CharacterType, DataReference, ObjectReferenceType, FloatType, IntegerType, Integer8Type, PackedType, DecFloat16Type, DecFloat34Type, XSequenceType, XStringType, HexType, AnyType, SimpleType, CLikeType, CSequenceType, NumericGenericType, DecFloatType, DateType, TimeType, NumericType, DataType, UTCLongType, TableType, TableKeyType, TableAccessType, PGenericType, FloatingPointType, StructureType} from "../../types/basic";
 import {Constant} from "./constant";
 import {BasicTypes} from "../basic_types";
 import {ComponentChain} from "./component_chain";
@@ -388,6 +388,8 @@ export class Source {
     let negated = bitArithmetic === false && this.startsWithBitNot(node);
     let hexExpected = false;
     let hexNext = false;
+    // an operand of a bit operator has a type that is only known at runtime, or is a header line
+    let bytesAtRuntime = false;
     // an arithmetic operator has been seen, so the operands that follow
     // determine a calculation type rather than simply replacing the context
     let arithmetic = false;
@@ -505,15 +507,14 @@ export class Source {
       }
 
       if (hexExpected === true && bitArithmetic === false) {
-        if (!(context instanceof VoidType)
-            && !(context instanceof XStringType)
-            && !(context instanceof HexType)
-            && !(context instanceof XGenericType)
-            && !(context instanceof XSequenceType)
-            && !(context instanceof UnknownType)) {
+        if (context === undefined || new TypeUtils(input.scope).isByteLikeOperand(context) === false
+            || (this.isRuntimeType(context) && this.isFunctionalOperand(first?.get() instanceof Expressions.Source ? first : node))) {
           const message = "Operator only valid for XSTRING or HEX";
           input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
           return VoidType.get(CheckSyntaxKey);
+        }
+        if (this.isRuntimeType(context) || context instanceof TableType) {
+          bytesAtRuntime = true;
         }
         if (hexNext === false) {
           hexExpected = false;
@@ -553,6 +554,11 @@ export class Source {
         return VoidType.get(CheckSyntaxKey);
       }
       return this.signedType(context);
+    }
+
+    if (bytesAtRuntime === true) {
+      // not the generic type or the table, the result of "x BIT-AND <any>" is byte-like
+      return XStringType.get();
     }
 
     return context;
@@ -690,6 +696,30 @@ export class Source {
     const message = `"${name}" is ${kind}, it cannot be used in a calculation`;
     input.issues.push(syntaxIssue(input, token, message));
     return true;
+  }
+
+  /** the actual type is only known at runtime */
+  private static isRuntimeType(type: AbstractType | undefined): boolean {
+    return type instanceof AnyType || type instanceof DataType || type instanceof SimpleType;
+  }
+
+  /** the first operand of the source starts with a method call, CAST or a table expression, "CAST data( ref )->*",
+   * as an operand of a bit operator it is expected to have a complete type */
+  private static isFunctionalOperand(source: ExpressionNode | TokenNode): boolean {
+    for (const child of source.getChildren()) {
+      if (!(child instanceof ExpressionNode)) {
+        continue;
+      }
+      const get = child.get();
+      if (get instanceof Expressions.MethodCallChain || get instanceof Expressions.Cast) {
+        return true;
+      } else if (get instanceof Expressions.FieldChain) {
+        return child.findDirectExpression(Expressions.TableExpression) !== undefined;
+      } else if (get instanceof Expressions.Source) {
+        return this.isFunctionalOperand(child);
+      }
+    }
+    return false;
   }
 
   private static startsWithBitNot(node: ExpressionNode): boolean {

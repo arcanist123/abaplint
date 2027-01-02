@@ -1,6 +1,6 @@
 import {IStatement} from "./_statement";
-import {ver, seq, optPrio, AlsoIn} from "../combi";
-import {Source, SimpleTarget} from "../expressions";
+import {ver, seq, optPrio, altPrio, AlsoIn} from "../combi";
+import {Source, SimpleTarget, DynamicTarget} from "../expressions";
 import {Release} from "../../../version";
 import {IStatementRunnable} from "../statement_runnable";
 
@@ -15,7 +15,7 @@ export class MoveCorresponding implements IStatement {
                      Source,
                      "TO",
 // inline defintions not possible in this position,
-                     SimpleTarget,
+                     altPrio(DynamicTarget, SimpleTarget),
                      optPrio(expanding),
                      optPrio(keeping));
 

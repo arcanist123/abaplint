@@ -641,6 +641,8 @@ statementExpectFail([
   `x = CONV i( LET a = 1 s TYPE i IN 1 ).`,
   `x = CONV i( LET <s> TYPE i IN 1 ).`,
   `x = REDUCE i( LET a TYPE i IN INIT s = 0 FOR j = 0 UNTIL j > 3 NEXT s = s + 1 ).`,
+  `x = REDUCE ty( INIT s = st FOR j = 0 UNTIL j > 3 NEXT s-('A') = 1 ).`,
+  `x = REDUCE ty( INIT s = st r = ref FOR j = 0 UNTIL j > 3 NEXT s = s r->('A') = 1 ).`,
   `x = REDUCE i( INIT s = 0 FOR j TYPE i UNTIL s > 3 NEXT s = s + 1 ).`,
   `x = REDUCE i( INIT s = 0 FOR j TYPE i THEN j + 1 WHILE s < 3 NEXT s = s + 1 ).`,
   `x = REDUCE i( INIT s = 0 FOR <j> TYPE i UNTIL s > 3 NEXT s = s + 1 ).`,

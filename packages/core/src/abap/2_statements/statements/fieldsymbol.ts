@@ -1,13 +1,13 @@
 import {IStatement} from "./_statement";
 import {seq, alt, opt, ver} from "../combi";
-import {FieldSymbol as Name, Type, TypeTable, TypeName, Field} from "../expressions";
+import {FieldSymbol as Name, Type, TypeTable, FieldChain, SimpleSource3} from "../expressions";
 import {IStatementRunnable} from "../statement_runnable";
 import {Release} from "../../../version";
 
 export class FieldSymbol implements IStatement {
 
   public getMatcher(): IStatementRunnable {
-    const stru = seq("STRUCTURE", TypeName, "DEFAULT", Field);
+    const stru = seq("STRUCTURE", FieldChain, "DEFAULT", SimpleSource3);
 
     const anyStructure = ver(Release.v916, seq("TYPE", "ANY", "STRUCTURE"));
 

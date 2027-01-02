@@ -30,6 +30,8 @@ export const enum IdentifierMeta {
   SelectOption = "select_option",
   /** a field symbol typed c, n, x or p without a length, the length is taken from what it points to */
   GenericLength = "generic_length",
+  /** a field symbol typed with STRUCTURE, ASSIGN casts the data object to the structure */
+  FieldSymbolStructure = "field_symbol_structure",
 // todo, MethodPreferred
 // todo, Optional
 }

@@ -5,6 +5,7 @@ import {FSTarget} from "../expressions/fstarget";
 import {AnyType, CharacterType, DataReference, GenericObjectReferenceType, ObjectReferenceType, VoidType} from "../../types/basic";
 import {StatementSyntax} from "../_statement_syntax";
 import {AbstractType} from "../../types/basic/_abstract_type";
+import {isCastToStructure} from "../_structure_typing";
 import {Dynamic} from "../expressions/dynamic";
 import {TypeUtils} from "../_type_utils";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
@@ -93,6 +94,10 @@ export class Assign implements StatementSyntax {
     }
 
     const target = node.findDirectExpression(Expressions.FSTarget);
+    if (target && isCastToStructure(target, theSource, sourceType, input)) {
+      // the type does not have to fit
+      sourceType = AnyType.get();
+    }
     if (target) {
       if (isComponent) {
         FSTarget.runSyntax(target, input, AnyType.get());

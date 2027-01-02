@@ -1,5 +1,5 @@
 import {ver, seq, optPrio, altPrio, Expression, plusPrio, starPrio, tok, AlsoIn} from "../combi";
-import {SQLSource, SQLFieldName, SQLAliasField, Dynamic, SQLIn, SQLCompareOperator, SQLFunction, SQLAggregation, SQLCase, Source, SimpleSource3, SQLPathForColumn, ConstantString, Constant, Integer, SQLField, SQLTypedLiteral} from ".";
+import {SQLSource, SQLFieldName, SQLAliasField, Dynamic, SQLIn, SQLCompareOperator, SQLFunction, SQLAggregation, SQLCase, Source, SimpleSource3, SQLPathForColumn, ConstantString, ConcatenatedConstant, Constant, Integer, SQLField, SQLTypedLiteral} from ".";
 import {Release} from "../../../version";
 import {IStatementRunnable} from "../statement_runnable";
 import {DashW, ParenLeftW, WAt, WDash, WDashW, WParenLeftW, WParenRightW, WPlusW} from "../../1_lexer/tokens";
@@ -43,10 +43,14 @@ export class SQLCompare extends Expression {
     // in CASE the right side can be any calculation, "n > abs( m ) + 1", "n > m + @i", "n > - m" and "n > ( m + 1 )"
     const {paren: parenCalculation, minusOrParen} = SQLField.buildCalculation();
     const named = altPrio(SQLTypedLiteral, SQLAggregation, SQLFunction, SQLFieldName);
-    const operand = altPrio(parenCalculation, SQLCase, SQLPathForColumn, named, Integer, Constant, at);
+    // a path is not possible in ON
+    const number = this.inOn ? altPrio(parenCalculation, SQLCase, named, Integer, at)
+      : altPrio(parenCalculation, SQLCase, SQLPathForColumn, named, Integer, at);
     // the operators need blanks, only the minus can be directly in front of a name, "m -n", but not "m -1"
-    const next = ver(Release.v750, altPrio(seq(altPrio(tok(WPlusW), tok(WDashW), "*", "/"), operand),
-                                           seq(tok(WDash), named)), {also: AlsoIn.OpenABAP});
+    const buildNext = (operand: IStatementRunnable) => ver(Release.v750, altPrio(
+      seq(altPrio(tok(WPlusW), tok(WDashW), "*", "/"), operand),
+      seq(tok(WDash), named)), {also: AlsoIn.OpenABAP});
+    const next = buildNext(altPrio(number, Constant));
     // functions, aggregates and CASE are not possible as operands of &&
     const character = altPrio(parenCalculation, SQLTypedLiteral, SQLPathForColumn, SQLFieldName, Constant, at);
     const chain = ver(Release.v750, plusPrio(seq("&&", character)), {also: AlsoIn.OpenABAP});
@@ -60,12 +64,17 @@ export class SQLCompare extends Expression {
 
     // the left hand side can also concatenate with &&, the right hand side can not
     const column = this.inOn ? new SQLFieldName() : altPrio(SQLPathForColumn, SQLFieldName);
-    const concat = seq("&&", altPrio(column, Integer, ConstantString, at));
-    const arithLeft = ver(Release.v750, plusPrio(altPrio(seq(arithOperator, altPrio(column, Integer)), concat)), {also: AlsoIn.OpenABAP});
+    const literal = altPrio(ConcatenatedConstant, ConstantString);
+    const concat = ver(Release.v750, seq("&&", altPrio(parenCalculation, SQLTypedLiteral, column, Integer, literal, at)),
+                       {also: AlsoIn.OpenABAP});
+    const nextLeft = buildNext(number);
+    const arithLeft = altPrio(nextLeft, ver(Release.v750, seq(arithOperator, altPrio(column, Integer)), {also: AlsoIn.OpenABAP}), concat);
+    const minusLeft = ver(Release.v750, altPrio(seq(tok(WDashW), number), seq(tok(WDash), named)), {also: AlsoIn.OpenABAP});
 
-    const lhs = altPrio(SQLCase, SQLAggregation, SQLFunction, seq(ConstantString, optPrio(arithLeft)),
-                        seq(altPrio(SQLPathForColumn, SQLAliasField, SQLFieldName, Integer), optPrio(arithLeft)),
-                        seq(at, optPrio(arithLeft)));
+    const lhs = altPrio(seq(altPrio(SQLCase, SQLAggregation, SQLFunction), starPrio(nextLeft)),
+                        seq(altPrio(literal, SQLPathForColumn, SQLAliasField, SQLFieldName, Integer, at), starPrio(arithLeft)),
+                        seq(parenCalculation, altPrio(plusPrio(concat), starPrio(nextLeft))),
+                        seq(minusLeft, starPrio(nextLeft)));
     // SQL expressions on the right side of a WHERE comparison, from 7.55, "param EQ ( CASE ... END )"
     const parenCase = ver(Release.v755, seq(tok(WParenLeftW), SQLCase, tok(WParenRightW)), {also: AlsoIn.OpenABAP});
     const calculated = seq(source, optPrio(arith));

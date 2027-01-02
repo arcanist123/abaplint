@@ -1,5 +1,5 @@
 import * as Expressions from "../../2_statements/expressions";
-import {ExpressionNode} from "../../nodes";
+import {ExpressionNode, StatementNode} from "../../nodes";
 import {ReferenceType} from "../_reference";
 import {SyntaxInput} from "../_syntax_input";
 import {Dynamic} from "./dynamic";
@@ -31,6 +31,23 @@ export class SQLHostVariables {
         this.runSyntax(child, input, checked);
       }
       host = false;
+    }
+  }
+
+  /** the host variables of calculations in conditions, "( n + @i ) * 2 > 5", for statements that look at the sources themselves */
+  public static runCalculations(node: StatementNode, input: SyntaxInput): void {
+    const sources = [Expressions.SimpleFieldChain2, Expressions.SimpleSource3, Expressions.Source];
+    const chains = new Set<ExpressionNode>();
+    for (const compare of node.findAllExpressionsRecursive(Expressions.SQLCompare)) {
+      for (const chain of [...compare.findDirectExpressions(Expressions.SimpleFieldChain2),
+        ...compare.findDirectExpressions(Expressions.SQLParenCalculation).flatMap(p => p.findAllExpressionsMulti(sources))]) {
+        if (chain.get() instanceof Expressions.SimpleFieldChain2) {
+          chains.add(chain);
+        }
+      }
+    }
+    for (const chain of chains) {
+      FieldChain.runSyntax(chain, input, ReferenceType.DataReadReference);
     }
   }
 

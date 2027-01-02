@@ -8,6 +8,7 @@ import {StatementSyntax} from "../_statement_syntax";
 import {SyntaxInput} from "../_syntax_input";
 import {checkDatabaseFields} from "../expressions/_check_database_fields";
 import {SQLIn} from "../expressions/sql_in";
+import {SQLHostVariables} from "../expressions/sql_host_variables";
 
 export class DeleteDatabase implements StatementSyntax {
   public runSyntax(node: StatementNode, input: SyntaxInput): void {
@@ -46,6 +47,7 @@ export class DeleteDatabase implements StatementSyntax {
         Source.runSyntax(s, input);
       }
     }
+    SQLHostVariables.runCalculations(node, input);
 
   }
 }

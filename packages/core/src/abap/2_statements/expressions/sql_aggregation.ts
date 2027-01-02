@@ -1,4 +1,4 @@
-import {seq, altPrio, tok, Expression, optPrio, ver, AlsoIn} from "../combi";
+import {seq, altPrio, tok, Expression, optPrio, starPrio, ver, AlsoIn} from "../combi";
 import {ParenLeft, ParenLeftW, WParenRightW, WParenRight, ParenRightW} from "../../1_lexer/tokens";
 import {IStatementRunnable} from "../statement_runnable";
 import {Release} from "../../../version";
@@ -39,10 +39,16 @@ export class SQLAggregation extends Expression {
     const firstLastValue = ver(Release.v757, seq(altPrio("FIRST_VALUE", "LAST_VALUE"),
                                                  tok(ParenLeftW), SQLFunctionInput, rparen,
                                                  SQLOver));
+    // no SQLOrderBy, this one has nothing to do with the order of the result, and only names of columns are possible
+    const sortKey = seq(SQLFieldName,
+                        optPrio(altPrio("ASCENDING", "DESCENDING")),
+                        optPrio(ver(Release.v778, seq("NULLS", altPrio("FIRST", "LAST")))));
+    const stringAggOrder = seq("ORDER BY", sortKey, starPrio(seq(",", sortKey)));
     const stringAgg = ver(Release.v757, seq("STRING_AGG",
                                             tok(ParenLeftW),
                                             SQLFunctionInput,
                                             optPrio(seq(",", SQLFunctionInput)),
+                                            optPrio(stringAggOrder),
                                             rparen,
                                             optPrio(SQLOver)));
     const ntile = ver(Release.v757, seq("NTILE", tok(ParenLeftW), SQLFunctionInput, rparen, SQLOver));

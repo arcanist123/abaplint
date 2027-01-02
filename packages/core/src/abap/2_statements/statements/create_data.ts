@@ -18,10 +18,10 @@ export class CreateData implements IStatement {
                      alt(TypeName, Dynamic));
 
     const typeTable = seq(alt("TYPE TABLE OF",
-                              "TYPE TABLE OF REF TO",
                               "TYPE SORTED TABLE OF",
                               "TYPE HASHED TABLE OF",
                               "TYPE STANDARD TABLE OF"),
+                          opt("REF TO"),
                           alt(TypeName, Dynamic));
 
     const like = seq(alt("LIKE",

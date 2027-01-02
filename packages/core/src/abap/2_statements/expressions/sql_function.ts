@@ -205,6 +205,32 @@ export const sqlNamedFunctionDefs: SQLNamedFunctionDef[] = [
     {name: "base", value: "any"},
     {name: "exp", value: "any"},
   ]],
+  ["like_regexpr", Release.v757, [
+    {name: "pcre", value: "any"},
+    {name: "value", value: "any"},
+    {name: "case_sensitive", value: "any", optional: true},
+  ]],
+  ["occurrences_regexpr", Release.v757, [
+    {name: "pcre", value: "any"},
+    {name: "value", value: "any"},
+    {name: "case_sensitive", value: "any", optional: true},
+  ]],
+  ["replace_regexpr", Release.v757, [
+    {name: "pcre", value: "any"},
+    {name: "value", value: "any"},
+    {name: "with", value: "any"},
+    {name: "occurrence", value: "any", optional: true},
+    {name: "case_sensitive", value: "any", optional: true},
+    {name: "start", value: "any", optional: true},
+  ]],
+  ...["substring_regexpr", "locate_regexpr", "locate_regexpr_after"].map((name): SQLNamedFunctionDef => [name, Release.v758, [
+    {name: "pcre", value: "any"},
+    {name: "value", value: "any"},
+    {name: "occurrence", value: "any", optional: true},
+    {name: "case_sensitive", value: "any", optional: true},
+    {name: "start", value: "any", optional: true},
+    {name: "group", value: "any", optional: true},
+  ]]),
 ];
 
 export const sqlSpatialFunctionDefs: SQLFunctionDef[] = [

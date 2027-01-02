@@ -35,6 +35,7 @@ const fixedTypes: {names: string[], type: () => AbstractType}[] = [
   {names: ["LENGTH", "INSTR", "LOCATE", "DATS_IS_VALID", "TIMS_IS_VALID", "TSTMP_IS_VALID", "IS_VALID",
     "DATS_DAYS_BETWEEN", "DATN_DAYS_BETWEEN", "DAYS_BETWEEN", "WEEKDAY",
     "EXTRACT_YEAR", "EXTRACT_MONTH", "EXTRACT_DAY", "EXTRACT_HOUR", "EXTRACT_MINUTE", "EXTRACT_SECOND"], type: () => IntegerType.get()},
+  {names: ["LIKE_REGEXPR", "OCCURRENCES_REGEXPR", "LOCATE_REGEXPR", "LOCATE_REGEXPR_AFTER"], type: () => IntegerType.get()},
   {names: ["GROUPING", "IS_MASKED"], type: () => IntegerType.get(undefined, 1)},
   {names: ["ROW_NUMBER", "RANK", "DENSE_RANK", "NTILE"], type: () => new Integer8Type()},
   {names: ["DATS_ADD_DAYS", "DATS_ADD_MONTHS", "DATN_ADD_DAYS", "DATN_ADD_MONTHS",
@@ -50,6 +51,7 @@ const fixedTypes: {names: string[], type: () => AbstractType}[] = [
   {names: ["ABAP_USER_TIMEZONE", "ABAP_SYSTEM_TIMEZONE"], type: () => new CharacterType(6)},
   {names: ["MONTHNAME", "DAYNAME"], type: () => new CharacterType(9)},
   {names: ["STRING_AGG", "TO_CLOB", "AS_GEO_JSON"], type: () => StringType.get()},
+  {names: ["REPLACE_REGEXPR"], type: () => StringType.get()},
   {names: ["TO_BLOB"], type: () => XStringType.get()},
   {names: ["UUID"], type: () => new HexType(16)},
 ];
@@ -542,6 +544,8 @@ export class SQLExpressionType {
       return SQLExpressionType.commonType(values.map(i => this.infer([i])));
     } else if (name === "CURRENCY_CONVERSION" || name === "UNIT_CONVERSION") {
       return this.namedArgumentType(node, name === "UNIT_CONVERSION" ? "QUANTITY" : "AMOUNT");
+    } else if (name === "SUBSTRING_REGEXPR") {
+      return this.namedArgumentType(node, "VALUE");
     } else if (inputs.length === 0) {
       return undefined;
     }

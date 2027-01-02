@@ -214,7 +214,8 @@ export class ABAPFileInformationParser {
 
       const concat = node.concatTokens().toUpperCase();
       const allAbstract = concat.includes(" ALL METHODS ABSTRACT");
-      const partial = concat.includes(" PARTIALLY IMPLEMENTED");
+      // only the addition, the words can also be names of methods
+      const partial = node.findDirectTokenByText("PARTIALLY") !== undefined;
       const name = node.findFirstExpression(Expressions.InterfaceName)!.getFirstToken().getStr().toUpperCase();
       ret.push({
         name,

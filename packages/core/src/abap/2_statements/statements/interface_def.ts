@@ -20,12 +20,16 @@ export class InterfaceDef implements IStatement {
                       FinalMethods,
                       dataValues);
 
-    const all = seq(alt("ALL METHODS ABSTRACT",
-                        "ALL METHODS FINAL",
-                        ver(Release.v740sp02, "PARTIALLY IMPLEMENTED", {also: AlsoIn.OpenABAP})),
-                    opt(dataValues));
+    const all = alt("ALL METHODS ABSTRACT", "ALL METHODS FINAL");
 
-    return seq("INTERFACES", InterfaceName, opt(alt(named, all)));
+    // once, behind ABSTRACT METHODS and FINAL METHODS the two words are names of methods
+    const partially = ver(Release.v740sp02, "PARTIALLY IMPLEMENTED", {also: AlsoIn.OpenABAP});
+
+    return seq("INTERFACES",
+               InterfaceName,
+               opt(alt(seq(partially, opt(alt(named, seq(all, opt(dataValues))))),
+                       named,
+                       seq(all, opt(partially), opt(dataValues)))));
   }
 
 }

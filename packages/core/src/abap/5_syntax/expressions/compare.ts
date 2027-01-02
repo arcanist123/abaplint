@@ -2,6 +2,7 @@ import * as Expressions from "../../2_statements/expressions";
 import {ExpressionNode, TokenNode} from "../../nodes";
 import {Source} from "./source";
 import {InitialOperand} from "../_initial_operand";
+import {isAssignedOperand} from "../_assigned_operand";
 import {MethodCallChain} from "./method_call_chain";
 import {SourceFieldSymbol} from "./source_field_symbol";
 import {SyntaxInput, syntaxIssue} from "../_syntax_input";
@@ -51,9 +52,19 @@ export class Compare {
     }
 
     // the operands are always checked, for their own errors and references
+    const issuesBefore = input.issues.length;
     const sourceTypes: (AbstractType | undefined)[] = [];
     for (const t of sources) {
       sourceTypes.push(Source.runSyntax(t, input));
+    }
+
+    if (node.findDirectTokenByText("ASSIGNED") !== undefined && sources.length === 1) {
+      if (input.issues.length === issuesBefore && isAssignedOperand(sources[0], sourceTypes[0]) === false) {
+        const message = "IS ASSIGNED is only possible for a field symbol, a component or attribute given by a name in "
+          + "parentheses, or a dereferenced generic reference";
+        input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
+      }
+      return;
     }
 
     for (const t of node.findDirectExpressions(Expressions.SourceFieldSymbolChain)) {

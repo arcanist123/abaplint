@@ -1091,6 +1091,28 @@ class AlternativePriority implements IStatementRunnable {
   }
 }
 
+// Passes through results where the last token matched so far is one of the words, or has one of the token types,
+// without matching anything itself
+class Behind implements IStatementRunnable {
+  private readonly last: readonly (string | (new (p: Position, s: string) => Tokens_Token))[];
+  public constructor(last: readonly (string | (new (p: Position, s: string) => Tokens_Token))[]) { this.last = last; }
+  public listKeywords(): string[] { return []; }
+  public getUsing(): string[] { return []; }
+  public run(r: Result[]): Result[] {
+    return r.filter(input => {
+      const token = input.peekAt(-1);
+      return this.last.some(l => typeof l === "string" ? token?.getUpperStr() === l : token?.constructor === l);
+    });
+  }
+  public railroad() { return "Railroad.Terminal('" + this.toStr() + "')"; }
+  public toStr() { return "behind(" + this.last.map(l => typeof l === "string" ? l : l.name).join("|") + ")"; }
+  public first() { return [""]; }
+}
+
+export function behind(...last: (string | (new (p: Position, s: string) => Tokens_Token))[]): IStatementRunnable {
+  return new Behind(last);
+}
+
 export class Combi {
 // todo, change this class to be instantiated, constructor(runnable) ?
 

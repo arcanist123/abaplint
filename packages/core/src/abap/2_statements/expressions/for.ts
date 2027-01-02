@@ -1,11 +1,15 @@
-import {seq, opt, alt, ver, Expression, optPrio, altPrio, per, plus, AlsoIn} from "../combi";
+import {seq, opt, alt, ver, Expression, optPrio, altPrio, per, plus, tok, verNotLang, AlsoIn} from "../combi";
+import {WParenLeftW, WParenRightW, ParenRightW} from "../../1_lexer/tokens";
 import {Let, Source, InlineFieldDefinition, Cond, ComponentCond, LoopGroupByComponent, InlineLoopDefinition, SimpleName, TargetField, TargetFieldSymbol, Dynamic} from ".";
-import {Release} from "../../../version";
+import {LanguageVersion, Release} from "../../../version";
 import {IStatementRunnable} from "../statement_runnable";
 
 export class For extends Expression {
   public getRunnable(): IStatementRunnable {
-    const where = seq("WHERE (", ComponentCond, ")");
+    // "WHERE (name)" with a character-like name, "WHERE ( (itab) )" with a table of conditions
+    const table = seq(tok(WParenLeftW), Dynamic, altPrio(tok(WParenRightW), tok(ParenRightW)));
+    const where = seq("WHERE", altPrio(seq("(", ComponentCond, ")"),
+                                       verNotLang(LanguageVersion.KeyUser, altPrio(Dynamic, table))));
     const from = seq("FROM", Source);
     const to = seq("TO", Source);
     const step = ver(Release.v757, seq("STEP", Source), {also: AlsoIn.OpenABAP});

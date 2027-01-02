@@ -10,7 +10,8 @@ import {Cond} from "./cond";
 import {CharacterType, HexType, IntegerType, NumericType, PackedType, TableType, VoidType} from "../../types/basic";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {LoopGroupBy} from "./loop_group_by";
-import {checkDynamicKeyNames} from "../_using_key";
+import {checkDynamicKeyNames, checkDynamicName} from "../_using_key";
+import {Dynamic} from "./dynamic";
 import {IdentifierMeta, TypedIdentifier} from "../../types/_typed_identifier";
 import {ReferenceType} from "../_reference";
 import {Let} from "./let";
@@ -33,6 +34,9 @@ export class For {
       input.scope.push(ScopeType.For, "FOR", node.getFirstToken().getStart(), input.filename);
       scoped = true;
     }
+
+    // as a dynamic key name, it is read before the row is declared
+    this.runDynamicWhere(node, input);
 
     for (const s of inlineLoop) {
       if (this.checkTwice(s, node, input) === false) {
@@ -78,6 +82,25 @@ export class For {
     }
 
     return scoped;
+  }
+
+  /** "WHERE (name)" and "WHERE ( (itab) )" */
+  private static runDynamicWhere(node: ExpressionNode | StatementNode, input: SyntaxInput): void {
+    const name = node.findExpressionAfterToken("WHERE");
+    const dynamic = name ?? node.findExpressionAfterToken("(");
+    if (!(dynamic?.get() instanceof Expressions.Dynamic)) {
+      return;
+    }
+
+    const loop = node.findDirectExpression(Expressions.InlineLoopDefinition) ?? node;
+    if (loop.findExpressionAfterToken("IN") === undefined) {
+      const message = "A dynamic WHERE condition is not possible with IN GROUP";
+      input.issues.push(syntaxIssue(input, dynamic.getFirstToken(), message));
+    } else if (name !== undefined) {
+      checkDynamicName(dynamic, input);
+    } else {
+      Dynamic.runSyntax(dynamic, input);
+    }
   }
 
   /** INDEX INTO and USING KEY are in InlineLoopDefinition in front of FROM, TO and STEP, and in the For behind them,

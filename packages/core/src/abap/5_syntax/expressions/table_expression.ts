@@ -9,6 +9,7 @@ import {IntegerType, TableType} from "../../types/basic";
 import {ComponentChain} from "./component_chain";
 import {AbstractToken} from "../../1_lexer/tokens/abstract_token";
 import {LanguageVersion, Release, releaseAtLeast} from "../../../version";
+import {checkDynamicKeyNames, findDynamicKeyNames} from "../_using_key";
 
 export class TableExpression {
   /** below v750 the object component selector "->" cannot follow a table expression, eg. "itab[ 1 ]-ref->meth( )",
@@ -85,6 +86,10 @@ export class TableExpression {
       context = context.getRowType();
     }
 
+    // "KEY (name)"
+    checkDynamicKeyNames(node, input);
+    const keyNames = findDynamicKeyNames(node);
+
     if (node.getChildren().length === 3 || node.findDirectTokenByText("INDEX")) {
       // the index is a numeric expression position of type "i", eg. "itab[ CONV #( foo ) ]"
       const s = node.findDirectExpression(Expressions.Source);
@@ -94,7 +99,7 @@ export class TableExpression {
       for (const c of node.getChildren()) {
         if (c instanceof ExpressionNode && c.get() instanceof Expressions.ComponentChainSimple) {
           fieldType = ComponentChain.runSyntax(context, c, input);
-        } else if (c instanceof ExpressionNode && c.get() instanceof Expressions.Dynamic) {
+        } else if (c instanceof ExpressionNode && c.get() instanceof Expressions.Dynamic && keyNames.includes(c) === false) {
           // "(name) = source", the component is not known
           Dynamic.runSyntax(c, input);
           fieldType = undefined;

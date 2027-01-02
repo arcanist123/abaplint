@@ -8,6 +8,7 @@ import {TypedIdentifier} from "../../types/_typed_identifier";
 import * as Basic from "../../types/basic";
 import {Static} from "../statements/static";
 import {IncludeType} from "../statements/include_type";
+import {BasicTypes} from "../basic_types";
 import {SyntaxInput} from "../_syntax_input";
 
 // todo, this is much like DATA, refactor?
@@ -36,10 +37,7 @@ export class Statics {
       } else if (c instanceof StatementNode && ctyp instanceof Statements.StaticBegin) {
         if (c.findDirectTokenByText("OCCURS")) {
           table = true;
-          const size = c.findExpressionAfterToken("OCCURS");
-          if (size?.get() instanceof Expressions.Integer) {
-            initialSize = parseInt(size.concatTokens(), 10);
-          }
+          initialSize = new BasicTypes(input).occursSize(c);
         }
       } else if (c instanceof StatementNode && ctyp instanceof Statements.IncludeType) {
         // INCLUDES

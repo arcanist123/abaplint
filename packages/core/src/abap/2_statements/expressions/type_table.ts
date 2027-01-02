@@ -1,10 +1,11 @@
 import {seq, opt, alt, per, Expression, altPrio, optPrio, plusPrio, ver, AlsoIn} from "../combi";
-import {Constant, TypeName, Integer, EntityAssociation, SimpleFieldChain2} from ".";
+import {Constant, TypeName, EntityAssociation, SimpleFieldChain2} from ".";
 import {IStatementRunnable} from "../statement_runnable";
 import {FieldChain} from "./field_chain";
 import {TypeTableKey} from "./type_table_key";
 import {Release} from "../../../version";
 import {derivedTypesAlt} from "./_derived_types";
+import {occurs} from "./_occurs";
 
 export class TypeTable extends Expression {
   public getRunnable(): IStatementRunnable {
@@ -37,8 +38,6 @@ export class TypeTable extends Expression {
 
     const typetable = alt(generic, seq(normal1, additions));
 
-    const occurs = seq("OCCURS", altPrio(Integer, FieldChain));
-
     const entity = alt(TypeName, EntityAssociation);
 
     const derivedTypes = derivedTypesAlt(
@@ -50,13 +49,13 @@ export class TypeTable extends Expression {
     const derived = ver(Release.v770, seq("TABLE FOR", derivedTypes, opt(per(value, readOnly))),
                         {also: AlsoIn.OpenABAP});
 
-    const oldType = seq(opt("REF TO"), TypeName, alt(seq(occurs, opt(header)), header));
-    const oldLike = seq(opt("REF TO"), FieldChain, alt(seq(occurs, opt(header)), header));
+    const oldType = seq(opt("REF TO"), TypeName, alt(seq(occurs(), opt(header)), header));
+    const oldLike = seq(opt("REF TO"), FieldChain, alt(seq(occurs(), opt(header)), header));
 
-    const typeLine = seq("LINE OF", TypeName, occurs, header);
+    const typeLine = seq("LINE OF", TypeName, occurs(), header);
 
     const ret = altPrio(
-      seq(occurs, opt(header)),
+      seq(occurs(), opt(header)),
       seq("LIKE", alt(oldLike, likeType, rangeLike, typeLine)),
       seq("TYPE", alt(oldType, typetable, rangeType, typeLine, derived)));
 

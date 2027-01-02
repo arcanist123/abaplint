@@ -10,6 +10,8 @@ const tests = [
   "DATA BEGIN OF /foo/bar.",
   "DATA BEGIN OF foo-bar.",
   "DATA BEGIN OF stru OCCURS const.",
+  "DATA BEGIN OF stru OCCURS '5'.",
+  "DATA BEGIN OF stru OCCURS '1' & '5'.",
 ];
 
 statementType(tests, "DATA BEGIN", Statements.DataBegin);

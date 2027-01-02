@@ -1,8 +1,9 @@
-import {seq, altPrio, optPrio, Expression, ver, starPrio, AlsoIn, verNotLang} from "../combi";
+import {seq, altPrio, optPrio, Expression, ver, starPrio, AlsoIn, verNotLang, tok} from "../combi";
 import {SQLFrom, SQLCond, SQLClient, SQLGroupBy, SQLHaving, SQLForAllEntries,
   DatabaseConnection, SQLHints, SQLOptions, SQLPrivilegedAccess, SQLOrderBy} from ".";
 import {Release, LanguageVersion} from "../../../version";
 import {IStatementRunnable} from "../statement_runnable";
+import {WParenLeftW, WParenRightW} from "../../1_lexer/tokens";
 import {SQLFieldListLoopGreedy} from "./sql_field_list_loop_greedy";
 import {SQLFieldsLoop} from "./sql_fields_loop";
 import {SQLUpTo} from "./sql_up_to";
@@ -65,6 +66,9 @@ export class SelectCTE extends Expression {
 
     const selectBody = seq("SELECT", altPrio(sqlStyle, abapStyle));
 
-    return seq(selectBody, unionTail);
+    // ORDER BY and UP TO are only possible for a single select, also when it is in parentheses
+    const parentheses = seq(tok(WParenLeftW), SelectCTE, tok(WParenRightW));
+
+    return altPrio(seq(altPrio(selectBody, SQLSetOpGroup), unionTail), parentheses);
   }
 }

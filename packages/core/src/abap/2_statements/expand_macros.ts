@@ -14,6 +14,7 @@ import {IRegistry} from "../../_iregistry";
 import {Program} from "../../objects/program";
 import {IFile} from "../../files/_ifile";
 import {Position} from "../../position";
+import {removeEscape} from "../4_file_information/_identifier";
 
 class Macros {
   private readonly macros: {[index: string]: {
@@ -105,7 +106,7 @@ export class ExpandMacros {
         start = statement.getFirstToken().getStart();
         contents = [];
       } else if (type instanceof Statements.Include) {
-        const includeName = statement.findDirectExpression(Expressions.IncludeName)?.concatTokens();
+        const includeName = removeEscape(statement.findDirectExpression(Expressions.IncludeName)?.concatTokens() ?? "");
         // todo, this does not take function module includes into account
         const prog = this.reg?.getObject("PROG", includeName) as Program | undefined;
         if (prog) {

@@ -42,7 +42,7 @@ export class InterfaceDefinition extends Identifier implements IInterfaceDefinit
     this.implementing = [];
     this.globalValue = node.findFirstExpression(Expressions.ClassGlobal) !== undefined;
 
-    input.scope.push(ScopeType.Interface, name.getStr(), node.getFirstToken().getStart(), input.filename);
+    input.scope.push(ScopeType.Interface, this.getName(), node.getFirstToken().getStart(), input.filename);
     this.parse(input, node);
     input.scope.pop(node.getLastToken().getEnd());
 
@@ -101,8 +101,8 @@ export class InterfaceDefinition extends Identifier implements IInterfaceDefinit
   private checkInterfacesExists(input: SyntaxInput, node: StructureNode) {
     for (const i of node.findAllStatements(Statements.InterfaceDef)) {
       const token = i.findDirectExpression(Expressions.InterfaceName)?.getFirstToken();
-      const name = token?.getStr();
-      if (name) {
+      const name = removeEscape(token?.getStr() ?? "");
+      if (token && name) {
         this.implementing.push({name, partial: false});
 
         const idef = input.scope.findInterfaceDefinition(name);

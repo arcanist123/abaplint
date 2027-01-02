@@ -5,6 +5,6 @@ import {IStatementRunnable} from "../statement_runnable";
 /** the start value of an interface attribute, behind DATA VALUES of INTERFACES */
 export class DataValue extends Expression {
   public getRunnable(): IStatementRunnable {
-    return seq(AttributeName, "=", alt(Constant, SimpleFieldChain2));
+    return seq(new AttributeName(true), "=", alt(Constant, SimpleFieldChain2));
   }
 }

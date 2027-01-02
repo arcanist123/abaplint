@@ -8,7 +8,7 @@ export class TypePool implements IStatement {
 
   public getMatcher(): IStatementRunnable {
     // optionally in a namespace, eg. "/abc/"
-    const fieldName = reg(/^(\/\w+\/\w*|\w+)$/);
+    const fieldName = reg(/^!?(\/\w+\/\w*|\w+)$/);
 
     const ret = seq("TYPE-POOL", fieldName);
 

@@ -22,6 +22,7 @@ import {FormDefinition} from "../abap/types";
 import {MacroCall} from "../abap/2_statements/statements/_statement";
 import {IncludeGraph} from "../utils/include_graph";
 import {Visibility} from "../abap/4_file_information/visibility";
+import {removeEscape} from "../abap/4_file_information/_identifier";
 
 export interface LSPLookupResult {
   /** in markdown */
@@ -78,11 +79,11 @@ export class LSPLookup {
       };
     }
 
-    const intf = bottomScope.findInterfaceDefinition(cursor.token.getStr());
+    const intf = bottomScope.findInterfaceDefinition(removeEscape(cursor.token.getStr()));
     if (intf && intf.getStart().equals(cursor.token.getStart())) {
       const found = LSPUtils.identiferToLocation(intf);
       return {
-        hover: "Interface Definition, " + cursor.token.getStr(),
+        hover: "Interface Definition, " + intf.getName(),
         definition: found,
         definitionId: intf,
         implementation: undefined,
@@ -458,7 +459,7 @@ export class LSPLookup {
       return undefined;
     }
 
-    const obj = reg.getObject("PROG", token.getStr()) as ABAPObject | undefined;
+    const obj = reg.getObject("PROG", removeEscape(token.getStr())) as ABAPObject | undefined;
     if (obj) {
       return obj.getABAPFiles()[0];
     }

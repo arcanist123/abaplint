@@ -92,7 +92,7 @@ export class ABAPFileInformationParser {
       const g = i.findDirectExpression(Expressions.ClassGlobal);
 
       interfaces.push({
-        name: interfaceName.getStr(),
+        name: removeEscape(interfaceName.getStr()),
         identifier: new Identifier(interfaceName, this.filename),
         isLocal: g === undefined,
         isGlobal: g !== undefined,
@@ -201,7 +201,7 @@ export class ABAPFileInformationParser {
       const abstractMethods: string[] = [];
       if (abstract) {
         for (const m of abstract.findDirectExpressions(Expressions.MethodName)) {
-          abstractMethods.push(m.concatTokens().toUpperCase());
+          abstractMethods.push(removeEscape(m.concatTokens()).toUpperCase());
         }
       }
 
@@ -209,7 +209,7 @@ export class ABAPFileInformationParser {
       const finalMethods: string[] = [];
       if (final) {
         for (const m of final.findDirectExpressions(Expressions.MethodName)) {
-          finalMethods.push(m.concatTokens().toUpperCase());
+          finalMethods.push(removeEscape(m.concatTokens()).toUpperCase());
         }
       }
 
@@ -218,7 +218,7 @@ export class ABAPFileInformationParser {
       const partial = concat.includes(" PARTIALLY IMPLEMENTED");
       const name = node.findFirstExpression(Expressions.InterfaceName)!.getFirstToken().getStr().toUpperCase();
       ret.push({
-        name,
+        name: removeEscape(name),
         partial,
         allAbstract,
         abstractMethods,

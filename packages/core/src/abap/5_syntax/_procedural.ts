@@ -18,6 +18,7 @@ import {ReferenceType} from "./_reference";
 import {AbstractToken} from "../1_lexer/tokens/abstract_token";
 import {Identifier as IdentifierToken} from "../1_lexer/tokens";
 import {IObject} from "../../objects/_iobject";
+import {removeEscape} from "../4_file_information/_identifier";
 
 export class Procedural {
   private readonly scope: CurrentScope;
@@ -69,7 +70,7 @@ export class Procedural {
     if (expr === undefined) {
       return undefined;
     }
-    const name = expr.getFirstToken().getStr();
+    const name = removeEscape(expr.getFirstToken().getStr());
 
     // look in the current function group
     if (obj instanceof FunctionGroup) {

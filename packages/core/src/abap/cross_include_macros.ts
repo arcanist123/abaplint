@@ -6,6 +6,7 @@ import {Include} from "./2_statements/statements";
 import * as Expressions from "./2_statements/expressions";
 import {ExpandMacros} from "./2_statements/expand_macros";
 import {IncludeGraph} from "../utils/include_graph";
+import {removeEscape} from "./4_file_information/_identifier";
 
 // Macros can be defined in one include and used in a sibling include, connected
 // via the main program. Objects are parsed in isolation, so the sibling include
@@ -81,7 +82,7 @@ export class CrossIncludeMacros {
           if (!(statement.get() instanceof Include)) {
             continue;
           }
-          const name = statement.findDirectExpression(Expressions.IncludeName)?.concatTokens();
+          const name = removeEscape(statement.findDirectExpression(Expressions.IncludeName)?.concatTokens() ?? "");
           const included = this.reg.getObject("PROG", name);
           if (included === prog) {
             return true;

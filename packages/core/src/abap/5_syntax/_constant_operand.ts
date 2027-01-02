@@ -51,8 +51,11 @@ export function constantNumber(field: ExpressionNode, input: SyntaxInput): numbe
   const children = field.getChildren();
   // a class name is followed by "=>" and the attribute name
   const next = children[0].get() instanceof Expressions.ClassName ? 3 : findChainStart(children, input.scope).next;
-  const {type, value} = constantComponent(constant, children, next);
+  return componentNumber(constantComponent(constant, children, next));
+}
 
+/** The same for the type and value "constantComponent" gives */
+export function componentNumber({type, value}: ReturnType<typeof constantComponent>): number | undefined {
   if (typeof value !== "string") {
     return undefined;
   }

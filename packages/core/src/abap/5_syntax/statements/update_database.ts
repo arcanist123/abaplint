@@ -12,6 +12,7 @@ import {SyntaxInput} from "../_syntax_input";
 import {checkDatabaseFields} from "../expressions/_check_database_fields";
 import {AbstractType} from "../../types/basic/_abstract_type";
 import {DatabaseTableSource} from "../expressions/database_table";
+import {SQLHostVariables} from "../expressions/sql_host_variables";
 import {findColumnsInCase} from "../expressions/_sql_case_columns";
 import {checkDatabaseWorkArea} from "../expressions/_check_database_work_area";
 
@@ -56,6 +57,7 @@ export class UpdateDatabase implements StatementSyntax {
         sourceTypes.set(s, Source.runSyntax(s, input));
       }
     }
+    SQLHostVariables.runCalculations(node, input);
 
     for (const d of Dynamic.findOutsideTableExpressions(node)) {
       Dynamic.runSyntax(d, input);

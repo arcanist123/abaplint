@@ -22,7 +22,9 @@ export class SQLCond extends Expression {
                       this,
                       altPrio(tok(WParenRightW), tok(ParenRightW)));
 
-    const cnd = seq(optPrio("NOT"), altPrio(new SQLCompare(this.inCase, this.inOn), paren));
+    // a comparison can also start with a parenthesis, "( n + 1 ) * 2 > 5". It is tried last, else the operands in
+    // "( abs( n ) > 5 )" are parsed twice
+    const cnd = seq(optPrio("NOT"), altPrio(paren, new SQLCompare(this.inCase, this.inOn)));
 
     const ret = seq(cnd, starPrio(seq(operator, cnd)));
 

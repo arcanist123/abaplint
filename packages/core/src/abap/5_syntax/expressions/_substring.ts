@@ -5,7 +5,7 @@ import {CGenericType, CharacterType, CLikeType, CSequenceType, DateType, DecFloa
   FloatingPointType, FloatType, HexType, Integer8Type, IntegerType, NumericType, PackedType, SimpleType, StructureType,
   TimeType, UTCLongType, VoidType, XGenericType, XSequenceType} from "../../types/basic";
 import {AbstractType} from "../../types/basic/_abstract_type";
-import {characterStartSubstring, hasCharacterStart} from "../_character_start";
+import {characterStartSubstring} from "../_character_start";
 import {findConstant} from "../_constant_operand";
 import {CheckSyntaxKey, SyntaxInput, syntaxIssue} from "../_syntax_input";
 import {FieldOffset} from "./field_offset";
@@ -20,12 +20,12 @@ export function offsetLengthType(context: AbstractType | undefined, node: Expres
   const index = chain.indexOf(node);
   if (node.get() instanceof Expressions.FieldOffset) {
     const offset = FieldOffset.runSyntax(node, input);
-    return isFieldSymbolItself(context, chain, index)
+    return isFieldSymbolItself(context, chain, index, input)
       ? context
       : substringType(context, offset, undefined, node, chain, input);
   }
   const length = FieldLength.runSyntax(node, input);
-  return length !== 0 && isFieldSymbolItself(context, chain, index)
+  return length !== 0 && isFieldSymbolItself(context, chain, index, input)
     ? context
     : substringType(context, undefined, length, node, chain, input);
 }
@@ -204,13 +204,18 @@ function partType(context: AbstractType, length: number, fieldLength: number): A
 
 // A field symbol typed "c" or "x" is generic, but its type is represented with length 1, so the
 // bounds of the offset or length at "index" are not checked when it directly follows the field symbol.
-// No generic type is represented by utclong, so such a field symbol is checked
-export function isFieldSymbolItself(context: AbstractType | undefined, children: readonly INode[], index: number): boolean {
-  if (context instanceof UTCLongType || hasCharacterStart(context)) {
+// No generic type is represented by utclong or by a structure, so such a field symbol is checked
+function isFieldSymbolItself(context: AbstractType | undefined, children: readonly INode[], index: number, input: SyntaxInput): boolean {
+  if (context instanceof UTCLongType) {
     return false;
   }
-  const first = children[0]?.get();
-  if (!(first instanceof Expressions.SourceFieldSymbol) && !(first instanceof Expressions.TargetFieldSymbol)) {
+  const symbol = children[0];
+  if (!(symbol instanceof ExpressionNode)
+      || !(symbol.get() instanceof Expressions.SourceFieldSymbol || symbol.get() instanceof Expressions.TargetFieldSymbol)) {
+    return false;
+  }
+  // after an offset the context is a character field, not the structure any more
+  if (input.scope.findVariable(symbol.concatTokens())?.getType() instanceof StructureType) {
     return false;
   }
   for (let i = 1; i < index; i++) {

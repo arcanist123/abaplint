@@ -57,15 +57,13 @@ export function characterLikeLength(structure: StructureType): number | undefine
   return start.complete ? start.length : undefined;
 }
 
-/** true for a structure with a character-like initial part, see characterStartLength */
-export function hasCharacterStart(type: AbstractType | undefined): boolean {
-  return type instanceof StructureType && (characterStartLength(type) ?? 0) > 0;
-}
-
-/** The type of an offset or length on a structure with a character-like initial part: a character
- * field inside that part, a static offset or length which leaves it is a syntax error. Returns
- * undefined for every other type, and for the length "*" and 0. The offset and the length are checked
- * in separate calls, "node" is the one of the call and "chain" holds the nodes around both of them */
+/** The type of an offset or length on a structure with a character-like initial part, or on a purely
+ * character-like one: a character field inside that part, a static offset or length which leaves it is a
+ * syntax error. An offset or length that takes the whole of a purely character-like structure, "struct(8)"
+ * with 8 characters, stands for the structure itself. The type is void if the structure has void or unknown
+ * components, its length is not known then. Returns undefined for every other type, and for the length "*"
+ * and 0. The offset and the length are checked in separate calls, "node" is the one of the call and "chain"
+ * holds the nodes around both of them */
 export function characterStartSubstring(
   context: AbstractType | undefined,
   offset: number | undefined,
@@ -74,14 +72,21 @@ export function characterStartSubstring(
   chain: readonly INode[],
   input: SyntaxInput): AbstractType | undefined {
 
-  const start = context instanceof StructureType ? characterStartLength(context) : undefined;
-  if (start === undefined || start === 0
-      || length === 0 || isFullLength(node)) {
+  if (!(context instanceof StructureType) || length === 0 || isFullLength(node)) {
+    return undefined;
+  } else if (context.containsVoid() || context.containsUnknown()) {
+    return VoidType.get(CheckSyntaxKey);
+  }
+  const total = characterLikeLength(context);
+  const start = total ?? characterStartLength(context);
+  if (start === undefined || start === 0) {
     return undefined;
   }
 
   const error = (what: string) => {
-    const message = `${what} exceeds the character-like initial part of length ${start} of the structure`;
+    const message = total === undefined
+      ? `${what} exceeds the character-like initial part of length ${start} of the structure`
+      : `${what} is outside of the structure of length ${start}`;
     input.issues.push(syntaxIssue(input, node.getFirstToken(), message));
     return VoidType.get(CheckSyntaxKey);
   };
@@ -95,9 +100,11 @@ export function characterStartSubstring(
         return error("Length " + fixed);
       }
       return new CharacterType(start);
-    } else if (offset >= start || (offset > 0 && lengthNode === undefined)) {
+    } else if (offset >= start || (offset > 0 && lengthNode === undefined && total === undefined)) {
       // without a length, a static offset takes the length of the whole structure
       return error("Offset " + offset);
+    } else if (offset === 0 && total !== undefined) {
+      return context;
     }
     // the length is then checked against the rest of the initial part
     return new CharacterType(start - offset);
@@ -106,6 +113,8 @@ export function characterStartSubstring(
   // a length without offset, after an offset the context is not the structure any more
   if (length === undefined) {
     return new CharacterType(start);
+  } else if (length === total) {
+    return context;
   }
   return length <= start ? new CharacterType(length) : error("Length " + length);
 }

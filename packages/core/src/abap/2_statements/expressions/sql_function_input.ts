@@ -1,7 +1,7 @@
 import {Constant} from "./constant";
 import {Release} from "../../../version";
 import {DashW, ParenLeftW, WAt, WDash, WDashW, WParenRightW} from "../../1_lexer/tokens";
-import {Expression, ver, seq, tok, altPrio, starPrio, AlsoIn} from "../combi";
+import {Expression, ver, seq, tok, altPrio, starPrio, AlsoIn, stopBefore1} from "../combi";
 import {IStatementRunnable} from "../statement_runnable";
 import {SQLAliasField} from "./sql_alias_field";
 import {SQLFieldName} from "./sql_field_name";
@@ -24,6 +24,11 @@ export class SQLFunctionInput extends Expression {
     // after a host expression a "-" without whitespace is a component selector, as in "@sy-mandt", not a subtraction
     const hostOperator = altPrio("+", tok(WDashW), tok(WDash), tok(DashW), "*", "/", "&&");
 
-    return seq(starPrio(altPrio(seq(column, operator), seq(at, hostOperator))), param);
+    const calculation = seq(starPrio(altPrio(seq(column, operator), seq(at, hostOperator))), param);
+
+    // one minus is possible in front of the first operand, a plus is not. "-1" is a literal, and "-(" needs a blank
+    const minus = altPrio(tok(WDashW), seq(tok(WDash), stopBefore1("(")));
+
+    return altPrio(calculation, seq(minus, calculation));
   }
 }

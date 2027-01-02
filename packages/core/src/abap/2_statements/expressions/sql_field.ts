@@ -1,5 +1,5 @@
 import {plusPrio, seq, ver, tok, Expression, optPrio, altPrio, AlsoIn} from "../combi";
-import {Constant, SQLFieldName, SQLAggregation, SQLCase, SQLAsName, SimpleFieldChain2, SQLTypedLiteral} from ".";
+import {Constant, SQLFieldName, SQLAggregation, SQLCase, SQLAsName, SimpleFieldChain2, Source, SQLTypedLiteral} from ".";
 import {Release} from "../../../version";
 import {DashW, ParenLeftW, WAt, WDash, WDashW, WParenLeftW, WParenRight, WParenRightW} from "../../1_lexer/tokens";
 import {IStatementRunnable} from "../statement_runnable";
@@ -17,7 +17,8 @@ export class SQLField extends Expression {
    *  minusOrParen: one that starts with a minus or a parenthesis */
   public static buildCalculation(): {paren: IStatementRunnable, calculation: IStatementRunnable, minusOrParen: IStatementRunnable} {
 
-    const atParen = seq(tok(ParenLeftW), SimpleFieldChain2, tok(WParenRightW));
+    // a variable is tried first, it has no "Source" in the tree
+    const atParen = seq(tok(ParenLeftW), altPrio(seq(SimpleFieldChain2, tok(WParenRightW)), seq(Source, tok(WParenRightW))));
     const abap = ver(Release.v740sp05, seq(tok(WAt), altPrio(SimpleFieldChain2, atParen)), {also: AlsoIn.OpenABAP});
 
     // a "-" without blanks is part of a name, "@sy-uname", and not a subtraction
